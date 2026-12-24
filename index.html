@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -9,7 +9,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
     body { overflow: hidden; background: #0c0e14; color: #f0f4f8; user-select: none; }
     canvas { display: block; width: 100vw; height: 100vh; }
-
     #hud {
       position: fixed; top: 14px; left: 14px; right: 14px;
       display: flex; justify-content: space-between; align-items: flex-start;
@@ -24,21 +23,18 @@
     .stats { display: flex; gap: 14px; margin-top: 6px; font-weight: 700; font-size: 13px; }
     .stat-money { color: #5ef29c; }
     .stat-bag { color: #6ecbff; }
-
     .actions { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
     button {
       background: #232d42; color: #fff; border: 1px solid #485b80;
       padding: 8px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px;
     }
     button.dl-btn { background: #1d4ed8; border-color: #60a5fa; }
-
     #vrLaunchBtn {
       position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
       background: #10b981; color: #052e16; border: 2px solid #6ee7b7;
       padding: 16px 36px; border-radius: 14px; font-size: 20px; font-weight: 900;
       cursor: pointer; z-index: 50; box-shadow: 0 8px 28px rgba(16, 185, 129, 0.55);
     }
-
     #toast {
       position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
       background: rgba(15, 20, 30, 0.94); border: 1px solid #ffbe55;
@@ -48,7 +44,6 @@
   </style>
 </head>
 <body>
-
   <div id="hud">
     <div class="panel">
       <div class="title">KILLA</div>
@@ -58,7 +53,6 @@
         <span class="stat-money" id="moneyStat">Money: $0</span>
       </div>
     </div>
-
     <div class="actions">
       <button id="btnLobby">LOBBY</button>
       <button id="btnCave">CAVE 1</button>
@@ -68,14 +62,13 @@
     </div>
   </div>
 
-  <div id="toast">Launching KILLA in VR...</div>
+  <div id="toast">Loading KILLA...</div>
   <button id="vrLaunchBtn">ENTER KILLA VR</button>
 
   <script>
     window.onerror = function (msg) {
       document.getElementById('toast').textContent = 'Error: ' + msg;
     };
-
     document.getElementById('btnDownload').onclick = function () {
       const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
       const blob = new Blob([htmlContent], { type: 'text/html' });
@@ -132,29 +125,23 @@
         await renderer.xr.setSession(session);
         vrLaunchBtn.style.display = 'none';
         toastEl.style.opacity = '0';
-
         session.addEventListener('end', () => {
           vrLaunchBtn.style.display = 'block';
           showToast('Exited VR. Tap anywhere or press ENTER KILLA VR.');
         });
       } catch (err) {
         if (isAuto) {
-          showToast('Tap anywhere on screen to enter KILLA VR!');
+          showToast('Tap anywhere on screen or press ENTER KILLA VR!');
         } else {
           showToast('VR Notice (' + err.name + '): ' + err.message);
         }
       }
     }
 
-    // Attempt automatic VR entry immediately on load
     enterVR(true);
-
-    // Also enter VR if user taps anywhere on the screen or clicks the button
     vrLaunchBtn.addEventListener('click', () => enterVR(false));
     renderer.domElement.addEventListener('pointerdown', () => {
-      if (!renderer.xr.isPresenting) {
-        enterVR(false);
-      }
+      if (!renderer.xr.isPresenting) enterVR(false);
     });
 
     const playerRig = new THREE.Group();
@@ -175,7 +162,6 @@
     };
 
     scene.add(new THREE.HemisphereLight(0x8ab4f8, 0x2b2118, 1.05));
-
     const campFireLight = new THREE.PointLight(0xff7b29, 4.8, 20);
     campFireLight.position.set(0, 1.5, 0);
     scene.add(campFireLight);
@@ -258,10 +244,10 @@
       addBoxCollider(caveGroup, 1, 12, 34, 17, 6, 0, stoneMat, true);
 
       addBoxCollider(caveGroup, 4, 2.2, 4, -5, 1.1, -4, stoneMat, true);
+      addBoxCollider(caveGroup, 4, 4.2, 4, -9, 2.1, -9, mossMat, true);
+      addBoxCollider(caveGroup, 5, 3.0, 5, 7, 1.5, -6, stoneMat, true);
+      addBoxCollider(caveGroup, 4, 5.5, 4, 10, 2.75, -12, stoneMat, true);
 Use code with caution.
-addBoxCollider(caveGroup, 4, 4.2, 4, -9, 2.1, -9, mossMat, true);
-addBoxCollider(caveGroup, 5, 3.0, 5, 7, 1.5, -6, stoneMat, true);
-addBoxCollider(caveGroup, 4, 5.5, 4, 10, 2.75, -12, stoneMat, true);
 addBoxCollider(caveGroup, 6, 1.6, 4, 0, 0.8, 6, stoneMat, true);
 const oreLocations = [
 { pos: [-5, 2.6, -4], type: 'Copper', val: 5, color: 0xf97316 },
@@ -290,7 +276,6 @@ oreNodes.push(oreMesh);
 }
 buildLobby();
 buildCave();
-// Live Mirror in Lobby
 const mirrorRT = new THREE.WebGLRenderTarget(512, 512);
 const mirrorCamera = new THREE.PerspectiveCamera(50, 1, 0.1, 40);
 mirrorCamera.position.set(-5.5, 1.75, -11.8);
@@ -303,7 +288,6 @@ const mirrorSurface = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.8), mirrorMa
 mirrorSurface.position.set(-5.5, 1.7, -12.16);
 mirrorSurface.scale.x = -1;
 lobbyGroup.add(mirrorSurface);
-// 3D Player Avatar Model
 const avatarGroup = new THREE.Group();
 scene.add(avatarGroup);
 const suitMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 });
@@ -333,7 +317,6 @@ avatarGroup.add(backpack);
 const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), goldMat);
 const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), goldMat);
 scene.add(leftHand, rightHand);
-// VR Controllers & Climbing
 const controller0 = renderer.xr.getController(0);
 const controller1 = renderer.xr.getController(1);
 playerRig.add(controller0);
@@ -396,7 +379,6 @@ hand.prevWorldPos.copy(worldPos);
 hand.hasPrev = true;
 });
 }
-// Desktop / 2D Fallback Controls
 const keys = {};
 let yaw = 0;
 let pitch = 0;
