@@ -3,66 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cave Climbers — Quest 3S</title>
+  <title>Cave Climbers — 3D Lobby</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body { overflow: hidden; background: #0c0e14; color: #f0f4f8; user-select: none; }
-    canvas { display: block; }
+    canvas { display: block; width: 100vw; height: 100vh; }
 
     #hud {
-      position: fixed; top: 16px; left: 16px; right: 16px;
+      position: fixed; top: 14px; left: 14px; right: 14px;
       display: flex; justify-content: space-between; align-items: flex-start;
       pointer-events: none; z-index: 10;
     }
     .panel {
-      background: rgba(15, 20, 30, 0.85); border: 1px solid rgba(255, 190, 90, 0.35);
-      border-radius: 12px; padding: 12px 16px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      background: rgba(15, 20, 30, 0.82); border: 1px solid rgba(255, 190, 90, 0.4);
+      border-radius: 12px; padding: 10px 14px;
     }
-    .title { font-size: 18px; font-weight: 800; letter-spacing: 1px; color: #ffbe55; }
-    .sub { font-size: 13px; color: #a8b5c8; margin-top: 2px; }
-    .stats { display: flex; gap: 16px; margin-top: 8px; font-weight: 700; font-size: 14px; }
+    .title { font-size: 16px; font-weight: 800; color: #ffbe55; }
+    .sub { font-size: 12px; color: #a8b5c8; margin-top: 2px; }
+    .stats { display: flex; gap: 14px; margin-top: 6px; font-weight: 700; font-size: 13px; }
     .stat-money { color: #5ef29c; }
     .stat-bag { color: #6ecbff; }
 
     .actions { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
     button {
       background: #232d42; color: #fff; border: 1px solid #485b80;
-      padding: 10px 16px; border-radius: 8px; font-weight: 700; cursor: pointer;
+      padding: 8px 14px; border-radius: 8px; font-weight: 700; cursor: pointer;
     }
     button:hover { background: #31405e; }
-    button.primary { background: #e08b26; border-color: #ffbe55; color: #121212; }
-    button.vr-btn { background: #10b981; border-color: #6ee7b7; color: #052e16; }
 
-    #crosshair {
-      position: fixed; top: 50%; left: 50%; width: 10px; height: 10px;
-      border: 2px solid rgba(255, 255, 255, 0.8); border-radius: 50%;
-      transform: translate(-50%, -50%); pointer-events: none; z-index: 9;
-    }
     #toast {
       position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%);
       background: rgba(15, 20, 30, 0.92); border: 1px solid #ffbe55;
-      padding: 10px 20px; border-radius: 999px; font-weight: 600; font-size: 14px;
+      padding: 8px 18px; border-radius: 999px; font-weight: 600; font-size: 13px;
       pointer-events: none; transition: opacity 0.25s; z-index: 15; text-align: center;
     }
-
-    #overlay {
-      position: fixed; inset: 0; background: rgba(8, 11, 18, 0.9);
-      display: flex; align-items: center; justify-content: center; z-index: 30;
-    }
-    .modal {
-      max-width: 520px; width: 92%; background: #151c2b;
-      border: 1px solid #ffbe55; border-radius: 16px; padding: 28px; text-align: center;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.7);
-    }
-    .modal h1 { color: #ffbe55; font-size: 28px; margin-bottom: 10px; letter-spacing: 1px; }
-    .modal p { color: #cbd5e1; font-size: 14px; line-height: 1.5; margin-bottom: 16px; }
-    .controls-box {
-      background: #0e131f; border-radius: 10px; padding: 12px; font-size: 13px;
-      color: #94a3b8; margin-bottom: 20px; text-align: left; line-height: 1.6;
-    }
-    .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-    #statusMsg { margin-top: 12px; font-size: 13px; color: #ffbe55; min-height: 18px; }
   </style>
 </head>
 <body>
@@ -85,31 +59,20 @@
     </div>
   </div>
 
-  <div id="crosshair"></div>
-  <div id="toast">Welcome to Base Camp! Look in the mirror to check your climber.</div>
+  <div id="toast">Spawned in 3D Camp Lobby! Click ENTER VR below on Quest 3S.</div>
 
-  <div id="overlay">
-    <div class="modal">
-      <h1>CAVE CLIMBERS</h1>
-      <p>Climb rock walls with your hands, mine glowing ores, and check your climber in the camp mirror.</p>
-      <div class="controls-box">
-        <strong>Meta Quest 3S:</strong> Tap <b>ENTER VR</b> below. Push off floors &amp; cave walls with your controllers to climb and jump! Pull triggers near ores to mine.<br/>
-        <strong>2D / Desktop:</strong> Tap <b>PLAY IN 2D LOBBY</b>. WASD to move, Space to jump, click ores to mine.
-      </div>
-      <div class="btn-row">
-        <button class="vr-btn" id="btnStartVR" style="font-size: 16px; padding: 14px 24px;">ENTER VR (QUEST 3S)</button>
-        <button class="primary" id="btnStartDesktop" style="font-size: 16px; padding: 14px 24px;">PLAY IN 2D LOBBY</button>
-      </div>
-      <div id="statusMsg">Loading 3D engine...</div>
-    </div>
-  </div>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com",
+        "three/addons/": "https://unpkg.com"
+      }
+    }
+  </script>
 
   <script type="module">
-    import * as THREE from 'https://esm.sh';
-    import { VRButton } from 'https://esm.sh';
-
-    const statusMsg = document.getElementById('statusMsg');
-    statusMsg.textContent = 'Ready! Choose VR or 2D mode.';
+    import * as THREE from 'three';
+    import { VRButton } from 'three/addons/webxr/VRButton.js';
 
     const state = {
       zone: 'lobby',
@@ -123,7 +86,7 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b0f19);
-    scene.fog = new THREE.FogExp2(0x0b0f19, 0.022);
+    scene.fog = new THREE.FogExp2(0x0b0f19, 0.02);
 
     const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 120);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -134,9 +97,10 @@
 
     const vrBtn = VRButton.createButton(renderer);
     vrBtn.style.bottom = '20px';
-    vrBtn.style.zIndex = '12';
+    vrBtn.style.zIndex = '20';
     document.body.appendChild(vrBtn);
 
+    // Spawn player in lobby facing the campfire, portal, and mirror
     const playerRig = new THREE.Group();
     playerRig.position.set(0, 0, 6);
     scene.add(playerRig);
@@ -154,10 +118,10 @@
       jumpForce: 8.8
     };
 
-    const hemiLight = new THREE.HemisphereLight(0x8ab4f8, 0x2b2118, 0.95);
+    const hemiLight = new THREE.HemisphereLight(0x8ab4f8, 0x2b2118, 1.05);
     scene.add(hemiLight);
 
-    const campFireLight = new THREE.PointLight(0xff7b29, 4.5, 18);
+    const campFireLight = new THREE.PointLight(0xff7b29, 4.8, 20);
     campFireLight.position.set(0, 1.5, 0);
     scene.add(campFireLight);
 
@@ -198,10 +162,12 @@
       addBoxCollider(lobbyGroup, 1, 7, 26, 13, 3.5, 0, stoneMat, true);
       addBoxCollider(lobbyGroup, 26, 7, 1, 0, 3.5, 13, stoneMat, true);
 
+      // Climbing practice blocks
       addBoxCollider(lobbyGroup, 3, 1.2, 3, 8, 0.6, -2, mossMat, true);
       addBoxCollider(lobbyGroup, 3, 2.4, 3, 8, 1.2, -5.5, stoneMat, true);
       addBoxCollider(lobbyGroup, 3, 3.8, 3, 8, 1.9, -9, mossMat, true);
 
+      // Campfire
       const fireBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.3, 12), stoneMat);
       fireBase.position.set(0, 0.15, 0);
       lobbyGroup.add(fireBase);
@@ -214,18 +180,20 @@
       flame.name = 'campfireFlame';
       lobbyGroup.add(flame);
 
+      // Sell & Upgrade Booth
       addBoxCollider(lobbyGroup, 3.5, 1.1, 1.6, -7.5, 0.55, -3, woodMat, true);
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, 2.2), goldMat);
       canopy.position.set(-7.5, 2.8, -3);
       lobbyGroup.add(canopy);
 
+      // Cave Entrance Archway
       addBoxCollider(lobbyGroup, 1.5, 4.5, 1.5, -2.5, 2.25, -11.5, stoneMat, true);
       addBoxCollider(lobbyGroup, 1.5, 4.5, 1.5, 2.5, 2.25, -11.5, stoneMat, true);
       addBoxCollider(lobbyGroup, 6.5, 1.2, 1.5, 0, 4.8, -11.5, stoneMat, true);
 
       const portal = new THREE.Mesh(
         new THREE.PlaneGeometry(3.5, 4.2),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
       );
       portal.position.set(0, 2.1, -11.5);
       portal.name = 'cavePortal';
@@ -237,3 +205,51 @@
       addBoxCollider(caveGroup, 34, 12, 1, 0, 6, -17, stoneMat, true);
       addBoxCollider(caveGroup, 34, 12, 1, 0, 6, 17, stoneMat, true);
       addBoxCollider(caveGroup, 1, 12, 34, -17, 6, 0, stoneMat, true);
+      addBoxCollider(caveGroup, 1, 12, 34, 17, 6, 0, stoneMat, true);
+
+      addBoxCollider(caveGroup, 4, 2.2, 4, -5, 1.1, -4, stoneMat, true);
+      addBoxCollider(caveGroup, 4, 4.2, 4, -9, 2.1, -9, mossMat, true);
+      addBoxCollider(caveGroup, 5, 3.0, 5, 7, 1.5, -6, stoneMat, true);
+      addBoxCollider(caveGroup, 4, 5.5, 4, 10, 2.75, -12, stoneMat, true);
+      addBoxCollider(caveGroup, 6, 1.6, 4, 0, 0.8, 6, stoneMat, true);
+
+      const oreLocations = [
+        { pos: [-5, 2.6, -4], type: 'Copper', val: 5, color: 0xf97316 },
+        { pos: [-9, 4.6, -9], type: 'Iron', val: 10, color: 0x38bdf8 },
+        { pos: [7, 3.4, -6], type: 'Copper', val: 5, color: 0xf97316 },
+        { pos: [10, 5.9, -12], type: 'Crystal', val: 20, color: 0xc084fc },
+        { pos: [0, 2.0, 6], type: 'Copper', val: 5, color: 0xf97316 },
+        { pos: [-12, 0.6, 8], type: 'Iron', val: 10, color: 0x38bdf8 },
+        { pos: [12, 0.6, 5], type: 'Copper', val: 5, color: 0xf97316 }
+      ];
+
+      oreLocations.forEach((o) => {
+        const oreMesh = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.55, 0),
+          new THREE.MeshStandardMaterial({
+            color: o.color,
+            emissive: o.color,
+            emissiveIntensity: 0.65,
+            roughness: 0.25
+          })
+        );
+        oreMesh.position.set(o.pos[0], o.pos[1], o.pos[2]);
+        oreMesh.userData = { isOre: true, type: o.type, value: o.val, respawnTimer: 0 };
+        caveGroup.add(oreMesh);
+        oreNodes.push(oreMesh);
+      });
+    }
+
+    buildLobby();
+    buildCave();
+
+    // Live Mirror in Lobby
+    const mirrorRT = new THREE.WebGLRenderTarget(512, 512);
+    const mirrorCamera = new THREE.PerspectiveCamera(50, 1, 0.1, 40);
+    mirrorCamera.position.set(-5.5, 1.75, -11.8);
+    mirrorCamera.lookAt(-5.5, 1.5, 0);
+
+    const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.2, 0.25), woodMat);
+    mirrorFrame.position.set(-5.5, 1.7, -12.3);
+    lobbyGroup.add(mirrorFrame);
+
