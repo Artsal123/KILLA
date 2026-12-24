@@ -9,7 +9,6 @@
     body { overflow: hidden; background: #0c0e14; color: #f0f4f8; user-select: none; }
     canvas { display: block; }
 
-    /* HUD */
     #hud {
       position: fixed; top: 16px; left: 16px; right: 16px;
       display: flex; justify-content: space-between; align-items: flex-start;
@@ -47,7 +46,6 @@
       pointer-events: none; transition: opacity 0.25s; z-index: 15; text-align: center;
     }
 
-    /* Overlay Menu */
     #overlay {
       position: fixed; inset: 0; background: rgba(8, 11, 18, 0.9);
       display: flex; align-items: center; justify-content: center; z-index: 30;
@@ -69,7 +67,6 @@
 </head>
 <body>
 
-  <!-- HUD -->
   <div id="hud">
     <div class="panel">
       <div class="title">CAVE CLIMBERS</div>
@@ -91,7 +88,6 @@
   <div id="crosshair"></div>
   <div id="toast">Welcome to Base Camp! Look in the mirror to check your climber.</div>
 
-  <!-- Welcome Overlay -->
   <div id="overlay">
     <div class="modal">
       <h1>CAVE CLIMBERS</h1>
@@ -108,23 +104,13 @@
     </div>
   </div>
 
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://jsdelivr.net",
-        "three/addons/": "https://jsdelivr.net"
-      }
-    }
-  </script>
-
   <script type="module">
-    import * as THREE from 'three';
-    import { VRButton } from 'three/addons/webxr/VRButton.js';
+    import * as THREE from 'https://esm.sh';
+    import { VRButton } from 'https://esm.sh';
 
     const statusMsg = document.getElementById('statusMsg');
     statusMsg.textContent = 'Ready! Choose VR or 2D mode.';
 
-    // --- GAME STATE ---
     const state = {
       zone: 'lobby',
       oreCount: 0,
@@ -135,7 +121,6 @@
       pendingCash: 0
     };
 
-    // --- SCENE, CAMERA & RENDERER ---
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b0f19);
     scene.fog = new THREE.FogExp2(0x0b0f19, 0.022);
@@ -147,13 +132,11 @@
     renderer.xr.enabled = true;
     document.body.appendChild(renderer.domElement);
 
-    // Floating VR Button after exiting VR
     const vrBtn = VRButton.createButton(renderer);
     vrBtn.style.bottom = '20px';
     vrBtn.style.zIndex = '12';
     document.body.appendChild(vrBtn);
 
-    // --- PLAYER RIG & PHYSICS ---
     const playerRig = new THREE.Group();
     playerRig.position.set(0, 0, 6);
     scene.add(playerRig);
@@ -171,7 +154,6 @@
       jumpForce: 8.8
     };
 
-    // --- LIGHTING ---
     const hemiLight = new THREE.HemisphereLight(0x8ab4f8, 0x2b2118, 0.95);
     scene.add(hemiLight);
 
@@ -185,7 +167,6 @@
     camera.add(headLamp);
     camera.add(headLamp.target);
 
-    // --- COLLIDERS & INTERACTABLES ---
     const colliders = [];
     const oreNodes = [];
     const lobbyGroup = new THREE.Group();
@@ -204,14 +185,12 @@
       return mesh;
     }
 
-    // --- MATERIALS ---
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4252, roughness: 0.9 });
     const darkRockMat = new THREE.MeshStandardMaterial({ color: 0x242936, roughness: 0.95 });
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x6e472b, roughness: 0.8 });
     const mossMat = new THREE.MeshStandardMaterial({ color: 0x2d5a3c, roughness: 0.85 });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xffbe55, emissive: 0x553300, roughness: 0.3 });
 
-    // --- BUILD BASE CAMP LOBBY ---
     function buildLobby() {
       addBoxCollider(lobbyGroup, 26, 1, 26, 0, -0.5, 0, darkRockMat, true);
       addBoxCollider(lobbyGroup, 26, 7, 1, 0, 3.5, -13, stoneMat, true);
@@ -219,12 +198,10 @@
       addBoxCollider(lobbyGroup, 1, 7, 26, 13, 3.5, 0, stoneMat, true);
       addBoxCollider(lobbyGroup, 26, 7, 1, 0, 3.5, 13, stoneMat, true);
 
-      // Climbing practice steps on the right
       addBoxCollider(lobbyGroup, 3, 1.2, 3, 8, 0.6, -2, mossMat, true);
       addBoxCollider(lobbyGroup, 3, 2.4, 3, 8, 1.2, -5.5, stoneMat, true);
       addBoxCollider(lobbyGroup, 3, 3.8, 3, 8, 1.9, -9, mossMat, true);
 
-      // Campfire
       const fireBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.3, 12), stoneMat);
       fireBase.position.set(0, 0.15, 0);
       lobbyGroup.add(fireBase);
@@ -237,12 +214,26 @@
       flame.name = 'campfireFlame';
       lobbyGroup.add(flame);
 
-      // Sell & Upgrade Booth
       addBoxCollider(lobbyGroup, 3.5, 1.1, 1.6, -7.5, 0.55, -3, woodMat, true);
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, 2.2), goldMat);
       canopy.position.set(-7.5, 2.8, -3);
       lobbyGroup.add(canopy);
 
-      // Cave Entrance Archway
       addBoxCollider(lobbyGroup, 1.5, 4.5, 1.5, -2.5, 2.25, -11.5, stoneMat, true);
       addBoxCollider(lobbyGroup, 1.5, 4.5, 1.5, 2.5, 2.25, -11.5, stoneMat, true);
+      addBoxCollider(lobbyGroup, 6.5, 1.2, 1.5, 0, 4.8, -11.5, stoneMat, true);
+
+      const portal = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.5, 4.2),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      portal.position.set(0, 2.1, -11.5);
+      portal.name = 'cavePortal';
+      lobbyGroup.add(portal);
+    }
+
+    function buildCave() {
+      addBoxCollider(caveGroup, 34, 1, 34, 0, -0.5, 0, darkRockMat, true);
+      addBoxCollider(caveGroup, 34, 12, 1, 0, 6, -17, stoneMat, true);
+      addBoxCollider(caveGroup, 34, 12, 1, 0, 6, 17, stoneMat, true);
+      addBoxCollider(caveGroup, 1, 12, 34, -17, 6, 0, stoneMat, true);
