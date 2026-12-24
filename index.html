@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cave Climbers — 3D Lobby</title>
+  <title>Cave Climbers — Quest 3S</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body { overflow: hidden; background: #0c0e14; color: #f0f4f8; user-select: none; }
@@ -15,7 +15,7 @@
       pointer-events: none; z-index: 10;
     }
     .panel {
-      background: rgba(15, 20, 30, 0.82); border: 1px solid rgba(255, 190, 90, 0.4);
+      background: rgba(15, 20, 30, 0.85); border: 1px solid rgba(255, 190, 90, 0.45);
       border-radius: 12px; padding: 10px 14px;
     }
     .title { font-size: 16px; font-weight: 800; color: #ffbe55; }
@@ -31,8 +31,18 @@
     }
     button:hover { background: #31405e; }
 
+    /* Always-Visible VR Button */
+    #vrLaunchBtn {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+      background: #10b981; color: #052e16; border: 2px solid #6ee7b7;
+      padding: 14px 32px; border-radius: 12px; font-size: 18px; font-weight: 900;
+      letter-spacing: 1px; cursor: pointer; z-index: 50;
+      box-shadow: 0 8px 25px rgba(16, 185, 129, 0.45);
+    }
+    #vrLaunchBtn:hover { background: #34d399; }
+
     #toast {
-      position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: 88px; left: 50%; transform: translateX(-50%);
       background: rgba(15, 20, 30, 0.92); border: 1px solid #ffbe55;
       padding: 8px 18px; border-radius: 999px; font-weight: 600; font-size: 13px;
       pointer-events: none; transition: opacity 0.25s; z-index: 15; text-align: center;
@@ -59,20 +69,11 @@
     </div>
   </div>
 
-  <div id="toast">Spawned in 3D Camp Lobby! Click ENTER VR below on Quest 3S.</div>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com",
-        "three/addons/": "https://unpkg.com"
-      }
-    }
-  </script>
+  <div id="toast">Spawned in 3D Camp Lobby! Tap ENTER VR below.</div>
+  <button id="vrLaunchBtn">ENTER VR</button>
 
   <script type="module">
-    import * as THREE from 'three';
-    import { VRButton } from 'three/addons/webxr/VRButton.js';
+    import * as THREE from 'https://unpkg.com';
 
     const state = {
       zone: 'lobby',
@@ -95,12 +96,28 @@
     renderer.xr.enabled = true;
     document.body.appendChild(renderer.domElement);
 
-    const vrBtn = VRButton.createButton(renderer);
-    vrBtn.style.bottom = '20px';
-    vrBtn.style.zIndex = '20';
-    document.body.appendChild(vrBtn);
+    // Custom Always-Visible VR Launch Button
+    const vrLaunchBtn = document.getElementById('vrLaunchBtn');
+    vrLaunchBtn.addEventListener('click', async () => {
+      if (!navigator.xr) {
+        showToast('WebXR not supported in this browser. Use Meta Quest Browser!');
+        return;
+      }
+      try {
+        const session = await navigator.xr.requestSession('immersive-vr', {
+          optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+        });
+        await renderer.xr.setSession(session);
+        vrLaunchBtn.style.display = 'none';
+        session.addEventListener('end', () => {
+          vrLaunchBtn.style.display = 'block';
+        });
+      } catch (err) {
+        showToast('VR Error: ' + err.message);
+      }
+    });
 
-    // Spawn player in lobby facing the campfire, portal, and mirror
+    // Spawn player in lobby facing campfire, portal, and mirror
     const playerRig = new THREE.Group();
     playerRig.position.set(0, 0, 6);
     scene.add(playerRig);
@@ -229,27 +246,3 @@
           new THREE.MeshStandardMaterial({
             color: o.color,
             emissive: o.color,
-            emissiveIntensity: 0.65,
-            roughness: 0.25
-          })
-        );
-        oreMesh.position.set(o.pos[0], o.pos[1], o.pos[2]);
-        oreMesh.userData = { isOre: true, type: o.type, value: o.val, respawnTimer: 0 };
-        caveGroup.add(oreMesh);
-        oreNodes.push(oreMesh);
-      });
-    }
-
-    buildLobby();
-    buildCave();
-
-    // Live Mirror in Lobby
-    const mirrorRT = new THREE.WebGLRenderTarget(512, 512);
-    const mirrorCamera = new THREE.PerspectiveCamera(50, 1, 0.1, 40);
-    mirrorCamera.position.set(-5.5, 1.75, -11.8);
-    mirrorCamera.lookAt(-5.5, 1.5, 0);
-
-    const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.2, 0.25), woodMat);
-    mirrorFrame.position.set(-5.5, 1.7, -12.3);
-    lobbyGroup.add(mirrorFrame);
-
