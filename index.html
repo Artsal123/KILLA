@@ -1,150 +1,252 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>CAVE CLIMBERS</title>
-<style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05070c;color:#fff;font-family:system-ui,Arial}
-#hud{position:fixed;top:12px;left:12px;z-index:5;background:#101827dd;border:1px solid #53627b;border-radius:12px;padding:10px 13px;max-width:270px;font-size:14px;line-height:1.45}
-#title{font-weight:900;letter-spacing:2px;color:#8ee7ff;font-size:18px}
-#hint{color:#c3d0e2;font-size:12px;margin-top:5px}
-#actions{position:fixed;right:12px;top:12px;z-index:5;display:flex;gap:8px;flex-direction:column}
-button{background:#1c83a5;color:white;border:0;border-radius:10px;padding:11px 14px;font-weight:800;font-size:14px}
-#message{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:5;background:#101827dd;border:1px solid #53627b;border-radius:12px;padding:9px 14px;text-align:center;max-width:85vw;font-size:13px}
-#start{position:fixed;inset:0;z-index:10;background:radial-gradient(#20354b,#05070c 70%);display:flex;align-items:center;justify-content:center;text-align:center;padding:22px}
-#panel{max-width:520px;background:#0c1422ee;border:1px solid #60748f;border-radius:20px;padding:24px}
-#panel h1{font-size:34px;margin:0 0 8px;color:#8ee7ff;letter-spacing:2px}
-#panel p{color:#d1dbea;line-height:1.5}
-#enter{font-size:17px;padding:14px 22px}
-#lobby{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;text-align:center;pointer-events:none}
-#lobbyPanel{pointer-events:auto;background:#0b1725dd;border:1px solid #65cdeb;border-radius:18px;padding:18px 24px;max-width:320px}
-#lobbyPanel h2{margin:0 0 6px;color:#8ee7ff;letter-spacing:2px}
-#lobbyPanel p{font-size:13px;color:#d1dbea}
-.small{font-size:12px;color:#aab8cb}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cave Climbers — Upgraded</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { overflow: hidden; background: #0c0e14; color: #f0f4f8; user-select: none; }
+    canvas { display: block; }
+
+    /* HUD */
+    #hud {
+      position: fixed; top: 16px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 10;
+    }
+    .panel {
+      background: rgba(15, 20, 30, 0.82); border: 1px solid rgba(255, 190, 90, 0.35);
+      border-radius: 12px; padding: 12px 16px; backdrop-filter: blur(6px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .title { font-size: 18px; font-weight: 800; letter-spacing: 1px; color: #ffbe55; }
+    .sub { font-size: 13px; color: #a8b5c8; margin-top: 2px; }
+    .stats { display: flex; gap: 16px; margin-top: 8px; font-weight: 700; font-size: 14px; }
+    .stat-money { color: #5ef29c; }
+    .stat-bag { color: #6ecbff; }
+
+    .actions { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
+    button {
+      background: #232d42; color: #fff; border: 1px solid #485b80;
+      padding: 8px 14px; border-radius: 8px; font-weight: 700; cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+    button:hover { background: #31405e; transform: translateY(-1px); }
+    button.primary { background: #e08b26; border-color: #ffbe55; color: #121212; }
+    button.primary:hover { background: #f59c33; }
+
+    /* Crosshair & Toast */
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 10px; height: 10px;
+      border: 2px solid rgba(255, 255, 255, 0.8); border-radius: 50%;
+      transform: translate(-50%, -50%); pointer-events: none; z-index: 9;
+    }
+    #toast {
+      position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 20, 30, 0.9); border: 1px solid #ffbe55;
+      padding: 10px 20px; border-radius: 999px; font-weight: 600; font-size: 14px;
+      pointer-events: none; transition: opacity 0.25s; z-index: 15;
+    }
+
+    /* Overlay Menu */
+    #overlay {
+      position: fixed; inset: 0; background: rgba(8, 11, 18, 0.85);
+      display: flex; align-items: center; justify-content: center; z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+    .modal {
+      max-width: 520px; width: 92%; background: #151c2b;
+      border: 1px solid #ffbe55; border-radius: 16px; padding: 28px; text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+    }
+    .modal h1 { color: #ffbe55; font-size: 28px; margin-bottom: 10px; letter-spacing: 1px; }
+    .modal p { color: #cbd5e1; font-size: 14px; line-height: 1.5; margin-bottom: 16px; }
+    .controls-box {
+      background: #0e131f; border-radius: 10px; padding: 12px; font-size: 13px;
+      color: #94a3b8; margin-bottom: 20px; text-align: left; line-height: 1.6;
+    }
+  </style>
 </head>
 <body>
-<div id="hud"><div id="title">CAVE CLIMBERS</div><div id="stats">Cave 1 · Copper / Iron<br>Backpack: 0 / 20<br>Money: $0</div><div id="hint">VR: push off surfaces with visible hands. Momentum and gravity locomotion.</div></div>
-<div id="actions"><button id="sell">SELL ORES</button><button id="shop">UPGRADES</button><button id="next">NEXT CAVE</button></div>
-<div id="message">Explore the cave and find glowing ore rocks.</div>
-<div id="lobby"><div id="lobbyPanel"><h2>CLIMBERS LOBBY</h2><p>Check your avatar in the mirror. Push off the floor and walls to move.</p><button id="goCave">ENTER CAVE</button></div></div>
-<div id="start"><div id="panel"><h1>CAVE CLIMBERS</h1><p>Explore four underground caves, mine rare ores, avoid cave creatures, sell your haul, and upgrade your backpack.</p><button id="enter">ENTER CAVE</button><p class="small">Quest 3: host this HTML on HTTPS and open it in Quest Browser. Push your hands against surfaces to move. Desktop: WASD, mouse to look, Space to jump, click ore to mine.</p></div></div>
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import {VRButton} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
-import {Reflector} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/objects/Reflector.js';
 
-const scene=new THREE.Scene(); scene.background=new THREE.Color(0x080d17); scene.fog=new THREE.Fog(0x080d17,12,48);
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,100);
-camera.position.set(0,1.65,7);
-const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight); renderer.xr.enabled=true; renderer.shadowMap.enabled=true; document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0x9fcaff,0x21150e,1.5));
-const lamp=new THREE.PointLight(0x9bdcff,32,28); lamp.position.set(0,5,0); scene.add(lamp);
-const floorMat=new THREE.MeshStandardMaterial({color:0x343943,roughness:1});
-const rockMat=new THREE.MeshStandardMaterial({color:0x252c38,roughness:1});
-const oreColors={Copper:0xd8793c,Iron:0xb6c5d2,Gold:0xffd447,Amethyst:0xa66bff,Emerald:0x36e18c,Netherite:0x765c60,Uranium:0x9cff37};
-const caveOres=[['Copper','Iron'],['Gold','Amethyst'],['Emerald','Gold'],['Netherite','Uranium']];
-const oreValues={Copper:4,Iron:7,Gold:18,Amethyst:26,Emerald:42,Netherite:90,Uranium:115};
-let level=0,bag=[],capacity=20,money=0,oreObjects=[],creatures=[],handPrev=[null,null],handMeshes=[],desktopYaw=0,desktopPitch=0;
-const handRay=new THREE.Raycaster();
-const player=new THREE.Group(); scene.add(player); player.position.set(0,0,7); player.add(camera); camera.position.set(0,1.65,0);
-const velocity=new THREE.Vector3(); const gravity=-10.5; let grounded=false, inLobby=false;
-const avatar=new THREE.Group(); player.add(avatar); avatar.position.set(0,0,-.18);
-const avatarMat=new THREE.MeshStandardMaterial({color:0x36a9c7,roughness:.78}), avatarDark=new THREE.MeshStandardMaterial({color:0x183448,roughness:.9}), avatarEye=new THREE.MeshStandardMaterial({color:0xd9f8ff,emissive:0x316b83,emissiveIntensity:.5});
-function avatarMesh(geo,material,pos,scale){const m=new THREE.Mesh(geo,material);m.position.set(...pos);if(scale)m.scale.set(...scale);m.castShadow=true;avatar.add(m);return m;}
-avatarMesh(new THREE.CapsuleGeometry(.27,.58,5,12),avatarMat,[0,.76,0]);
-avatarMesh(new THREE.SphereGeometry(.235,16,12),avatarMat,[0,1.35,-.015]);
-avatarMesh(new THREE.SphereGeometry(.045,12,8),avatarEye,[-.085,1.39,-.215]);avatarMesh(new THREE.SphereGeometry(.045,12,8),avatarEye,[.085,1.39,-.215]);
-avatarMesh(new THREE.CapsuleGeometry(.11,.48,4,10),avatarMat,[-.38,.9,0]);avatarMesh(new THREE.CapsuleGeometry(.11,.48,4,10),avatarMat,[.38,.9,0]);
-avatarMesh(new THREE.CapsuleGeometry(.13,.25,4,10),avatarDark,[-.16,.17,0]);avatarMesh(new THREE.CapsuleGeometry(.13,.25,4,10),avatarDark,[.16,.17,0]);
-let lobbyItems=[];
-function makeLobby(){
- inLobby=true; clearWorld(); lobbyItems.forEach(o=>scene.remove(o)); lobbyItems=[];
- scene.background=new THREE.Color(0x101d31);scene.fog=new THREE.Fog(0x101d31,16,42);
- const add=o=>{scene.add(o);lobbyItems.push(o);return o;};
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(18,18),mat(0x26394d));floor.rotation.x=-Math.PI/2;floor.position.y=-.08;add(floor);
- const wallMat=mat(0x172b40);for(const x of [-9,9]){let w=new THREE.Mesh(new THREE.BoxGeometry(.35,5,18),wallMat);w.position.set(x,2.5,0);add(w);}for(const z of [-9,9]){let w=new THREE.Mesh(new THREE.BoxGeometry(18,5,.35),wallMat);w.position.set(0,2.5,z);add(w);}
- const roof=new THREE.Mesh(new THREE.BoxGeometry(18,.3,18),wallMat);roof.position.y=5;add(roof);
- const mirror=new Reflector(new THREE.PlaneGeometry(3.3,3.3),{clipBias:.003,textureWidth:1024,textureHeight:1024,color:0x9aaabb});mirror.position.set(-4,1.8,-1);mirror.rotation.y=Math.PI/2;add(mirror);
- const frame=new THREE.Mesh(new THREE.BoxGeometry(.16,3.55,3.55),mat(0x50cbe9,.35,.45));frame.position.set(-4.1,1.8,-1);add(frame);
- const arch=new THREE.Mesh(new THREE.TorusGeometry(1.25,.11,12,32),new THREE.MeshStandardMaterial({color:0x4fdcff,emissive:0x167da0,emissiveIntensity:1.4}));arch.position.set(0,1.55,-5);add(arch);
- const sign=new THREE.Mesh(new THREE.BoxGeometry(3.6,.6,.15),mat(0x0b1725));sign.position.set(0,3.25,-5);add(sign);
- const light=new THREE.PointLight(0x54cfff,24,18);light.position.set(0,3.8,-2);add(light);
- player.position.set(-1.7,0,-1);desktopYaw=-Math.PI/2;camera.rotation.set(0,desktopYaw,0,'YXZ');avatar.rotation.y=-Math.PI/2;avatar.visible=true;velocity.set(0,0,0);
- document.getElementById('lobby').style.display='flex';document.getElementById('hud').style.display='none';document.getElementById('actions').style.display='none';say('Welcome to the lobby. Your avatar is standing in front of the mirror.');
-}
-const mat=(c,r=0.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-function addBox(x,y,z,sx,sy,sz,material=rockMat){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
-function clearWorld(){for(const o of [...oreObjects,...creatures])scene.remove(o);oreObjects=[];creatures=[];scene.children.filter(o=>o.userData.world).forEach(o=>scene.remove(o));}
-function makeCave(){
- inLobby=false;document.getElementById('lobby').style.display='none';document.getElementById('hud').style.display='block';document.getElementById('actions').style.display='flex';avatar.visible=false;lobbyItems.forEach(o=>scene.remove(o));lobbyItems=[];clearWorld(); scene.background=new THREE.Color([0x080d17,0x10091d,0x061a17,0x160b0b][level]); scene.fog.color.copy(scene.background);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(34,48),floorMat);floor.rotation.x=-Math.PI/2;floor.position.set(0,-.08,-10);floor.userData.world=true;scene.add(floor);
- // Cave walls, ceiling and chunky rock formations
- for(let side of [-1,1]){let w=addBox(side*8,2,-10,2,5,38);w.userData.world=true;}
- let ceil=addBox(0,5.2,-10,18,1,40);ceil.userData.world=true;
- for(let i=0;i<24;i++){let x=(Math.random()-.5)*13,z=-28+Math.random()*34,s=.6+Math.random()*1.4;let b=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),rockMat);b.position.set(x,s*.5,z);b.scale.y=.7+Math.random();b.userData.world=true;scene.add(b);}
- // crystals/ore nodes
- const types=caveOres[level];
- for(let i=0;i<18;i++){let type=types[i%types.length],x=(Math.random()-.5)*11,z=-25+Math.random()*29;
- let group=new THREE.Group();group.position.set(x,.45,z);group.userData.type=type;group.userData.hp=2;
- let base=new THREE.Mesh(new THREE.DodecahedronGeometry(.48,0),mat(0x424955));group.add(base);
- for(let j=0;j<3;j++){let crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.22+Math.random()*.12),new THREE.MeshStandardMaterial({color:oreColors[type],emissive:oreColors[type],emissiveIntensity:.7,roughness:.3}));crystal.position.set((Math.random()-.5)*.55,.2+Math.random()*.4,(Math.random()-.5)*.55);crystal.rotation.set(Math.random(),Math.random(),Math.random());group.add(crystal);}
- group.userData.mineable=true;scene.add(group);oreObjects.push(group);
- }
- // Sell station at entrance
- let station=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1.1,16),mat(0x168ba2,.5,.3));station.position.set(0,.55,5);station.userData.world=true;scene.add(station);
- let ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,.08,8,24),mat(0x64eaff,.3,.4));ring.rotation.x=Math.PI/2;ring.position.set(0,1.15,5);ring.userData.world=true;scene.add(ring);
- // Friendly glowing exit gate
- let gate=new THREE.Mesh(new THREE.BoxGeometry(3,3,.25),new THREE.MeshBasicMaterial({color:0x227caa,wireframe:true}));gate.position.set(0,1.5,-30);gate.userData.world=true;scene.add(gate);
- // One cave creature
- for(let i=0;i<2;i++){let g=new THREE.Group();let body=new THREE.Mesh(new THREE.DodecahedronGeometry(.65),mat(0x4c2736));g.add(body);let eyeMat=new THREE.MeshBasicMaterial({color:0xff3b56});for(let s of [-1,1]){let e=new THREE.Mesh(new THREE.SphereGeometry(.12),eyeMat);e.position.set(s*.23,.18,-.48);g.add(e);}g.position.set((i?4:-4),.8,-12-i*8);g.userData.speed=.8+Math.random()*.3;scene.add(g);creatures.push(g);}
- player.position.set(0,0,7);velocity.set(0,0,0);updateHUD();
-}
-function updateHUD(){document.getElementById('stats').innerHTML=`Cave ${level+1} · ${caveOres[level].join(' / ')}<br>Backpack: ${bag.length} / ${capacity}<br>Money: $${money}`;}
-function say(t){document.getElementById('message').textContent=t;}
-function mineNearest(origin){if(bag.length>=capacity){say('Backpack full! Return to the glowing sell station.');return;}let best=null,bd=2.5;for(let o of oreObjects){let d=o.position.distanceTo(origin);if(d<bd){bd=d;best=o;}}if(best){let type=best.userData.type;best.userData.hp--;best.scale.multiplyScalar(.88);if(best.userData.hp<=0){bag.push(type);scene.remove(best);oreObjects=oreObjects.filter(x=>x!==best);say(`Mined ${type}!`);}else say(`Mining ${type}... one more hit!`);updateHUD();}else say('Move closer to a glowing ore node.');}
-function sell(){if(player.position.distanceTo(new THREE.Vector3(0,0,5))>4){say('Go to the glowing station near the cave entrance to sell.');return;}if(!bag.length){say('Your backpack is empty.');return;}let total=bag.reduce((a,t)=>a+oreValues[t],0);money+=total;let n=bag.length;bag=[];say(`Sold ${n} ores for $${total}!`);updateHUD();}
-function upgrade(){if(money>=50){money-=50;capacity+=10;say(`Backpack upgraded! Capacity is now ${capacity}.`);}else say('Backpack upgrade costs $50. Sell some ores first.');updateHUD();}
-function nextCave(){if(level>=3){say('You conquered all four caves! Keep mining for a high score.');return;}let cost=[0,80,180,350][level+1];if(money<cost){say(`Cave ${level+2} unlock costs $${cost}. Sell more ores!`);return;}money-=cost;level++;makeCave();say(`Welcome to Cave ${level+1}!`);}
-document.getElementById('sell').onclick=sell;document.getElementById('shop').onclick=upgrade;document.getElementById('next').onclick=nextCave;
-document.getElementById('enter').onclick=()=>{document.getElementById('start').style.display='none';makeLobby();};
-document.getElementById('goCave').onclick=()=>{makeCave();say('Find glowing crystals. Push off walls and floors to climb!');};
-document.body.appendChild(VRButton.createButton(renderer));
-const controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
-function makeHand(i){const g=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:i===0?0x55dfff:0xffb46a,roughness:.72}),cuff=avatarDark;
- const palm=new THREE.Mesh(new THREE.SphereGeometry(.12,16,12),skin);palm.scale.set(.95,.72,1.18);g.add(palm);
- const wrist=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,.2,12),cuff);wrist.rotation.x=Math.PI/2;wrist.position.z=.16;g.add(wrist);
- for(let f=0;f<4;f++){const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.13,4,8),skin);finger.position.set((f-1.5)*.052,-.01,-.15);finger.rotation.x=Math.PI/2;g.add(finger);}
- const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.032,.1,4,8),skin);thumb.position.set(-.13,0,-.02);thumb.rotation.z=-.8;g.add(thumb);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});return g;}
-controllers.forEach((c,i)=>{player.add(c);const hand=makeHand(i);c.add(hand);handMeshes.push(hand);c.addEventListener('selectstart',()=>{const p=new THREE.Vector3();c.getWorldPosition(p);mineNearest(p);});});
-function onResize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}addEventListener('resize',onResize);
-const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-let mouseDown=false;addEventListener('mousedown',()=>mouseDown=true);addEventListener('mouseup',()=>mouseDown=false);addEventListener('mousemove',e=>{if(mouseDown&&!renderer.xr.isPresenting){desktopYaw-=e.movementX*.003;desktopPitch=THREE.MathUtils.clamp(desktopPitch-e.movementY*.003,-1.25,1.25);}});addEventListener('click',e=>{if(renderer.xr.isPresenting||inLobby)return;const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1),camera);const hits=ray.intersectObjects(oreObjects,true);if(hits.length){let obj=hits[0].object;while(obj.parent&&!obj.userData.mineable)obj=obj.parent;if(obj.userData.mineable)mineNearest(obj.position);}});
-let last=performance.now();
-renderer.setAnimationLoop((time)=>{
- const dt=Math.min((time-last)/1000,.05);last=time;
- if(!renderer.xr.isPresenting){
-  const forward=new THREE.Vector3(Math.sin(desktopYaw),0,-Math.cos(desktopYaw)),right=new THREE.Vector3(Math.cos(desktopYaw),0,Math.sin(desktopYaw)),move=new THREE.Vector3();
-  if(keys.w)move.add(forward);if(keys.s)move.sub(forward);if(keys.a)move.sub(right);if(keys.d)move.add(right);
-  if(move.length())velocity.addScaledVector(move.normalize(),dt*12);
-  if(keys[' ']&&grounded){velocity.y=4.7;grounded=false;}
-  camera.rotation.set(desktopPitch,desktopYaw,0,'YXZ');
- }else{
-  const solids=[];scene.traverse(o=>{if(o.isMesh&&o.userData.world)solids.push(o);});
-  controllers.forEach((c,i)=>{const p=new THREE.Vector3();c.getWorldPosition(p);if(handPrev[i]){const delta=p.clone().sub(handPrev[i]),dist=delta.length();if(dist>.004&&dist<.3){handRay.set(handPrev[i],delta.clone().normalize());const hits=handRay.intersectObjects(solids,false);if(hits.length&&hits[0].distance<.42){velocity.addScaledVector(delta,-5.2);if(delta.y<-.012)velocity.y+=Math.min(2.3,Math.abs(delta.y)*10);}}}handPrev[i]=p;});
- }
- // Momentum persists after releasing a hand; gravity pulls the player down.
- velocity.y+=gravity*dt;velocity.multiplyScalar(Math.pow(.985,dt*60));player.position.addScaledVector(velocity,dt);
- if(player.position.y<=0){player.position.y=0;if(velocity.y<0)velocity.y=0;grounded=true;}else grounded=false;
- player.position.x=THREE.MathUtils.clamp(player.position.x,-7.05,7.05);player.position.z=THREE.MathUtils.clamp(player.position.z,-29.5,8.0);
- if(player.position.y>3.9){player.position.y=3.9;if(velocity.y>0)velocity.y=0;}
+  <!-- HUD -->
+  <div id="hud">
+    <div class="panel">
+      <div class="title">CAVE CLIMBERS</div>
+      <div class="sub" id="zoneLabel">Base Camp Lobby · Safe Zone</div>
+      <div class="stats">
+        <span class="stat-bag" id="bagStat">Backpack: 0 / 20</span>
+        <span class="stat-money" id="moneyStat">Money: $0</span>
+      </div>
+    </div>
 
- // creature chase
- const playerPos=player.position.clone();for(let g of creatures){let d=g.position.distanceTo(playerPos);if(d>1.2){let dir=playerPos.clone().sub(g.position).normalize();g.position.addScaledVector(dir,dt*g.userData.speed);g.lookAt(playerPos.x,g.position.y,playerPos.z);}else{say('A cave creature caught up! Back away and keep moving.');player.position.z=6;player.position.x=0;player.position.y=0;velocity.set(0,0,0);}}
- renderer.render(scene,camera);
-});
-makeLobby();
-</script>
-</body>
-</html>
+    <div class="actions">
+      <button id="btnLobby">CAMP LOBBY</button>
+      <button id="btnCave">ENTER CAVE 1</button>
+      <button id="btnSell">SELL ORES</button>
+      <button id="btnUpgrade">UPGRADE BAG ($25)</button>
+    </div>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="toast">Welcome to Base Camp! Look in the mirror to check your climber.</div>
+
+  <!-- Welcome Overlay -->
+  <div id="overlay">
+    <div class="modal">
+      <h1>CAVE CLIMBERS</h1>
+      <p>Welcome to the Base Camp Lobby! Check your climber in the camp mirror, climb rock walls, mine glowing ores, and upgrade your gear.</p>
+      <div class="controls-box">
+        <strong>Desktop:</strong> Click screen to lock mouse · <b>WASD</b> Move · <b>Space</b> Jump · <b>Shift</b> Sprint · <b>Click</b> Mine Ore · <b>ESC</b> Unlock Mouse<br/>
+        <strong>Meta Quest 3 (WebXR):</strong> Press <b>ENTER VR</b> below. Push off floors &amp; cave walls with your hands to climb and leap!
+      </div>
+      <button class="primary" id="btnStartDesktop" style="font-size: 16px; padding: 12px 26px;">PLAY IN LOBBY</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com",
+        "three/addons/": "https://unpkg.com"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+    // --- GAME STATE ---
+    const state = {
+      zone: 'lobby',
+      oreCount: 0,
+      bagCapacity: 20,
+      upgradeCost: 25,
+      money: 0,
+      caveLevel: 1,
+      pendingCash: 0
+    };
+
+    // --- SCENE, CAMERA & RENDERER ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f19);
+    scene.fog = new THREE.FogExp2(0x0b0f19, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 120);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.xr.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // VR Button
+    const vrBtn = VRButton.createButton(renderer);
+    vrBtn.style.bottom = '20px';
+    document.body.appendChild(vrBtn);
+
+    // --- PLAYER RIG & PHYSICS ---
+    const playerRig = new THREE.Group();
+    playerRig.position.set(0, 0, 6);
+    scene.add(playerRig);
+    playerRig.add(camera);
+    camera.position.set(0, 1.65, 0);
+
+    const physics = {
+      velocity: new THREE.Vector3(),
+      gravity: -22.0,
+      playerRadius: 0.42,
+      playerHeight: 1.7,
+      onGround: false,
+      coyoteTimer: 0,
+      walkSpeed: 6.5,
+      sprintSpeed: 10.5,
+      jumpForce: 8.8
+    };
+
+    // --- LIGHTING ---
+    const hemiLight = new THREE.HemisphereLight(0x8ab4f8, 0x2b2118, 0.75);
+    scene.add(hemiLight);
+
+    const campFireLight = new THREE.PointLight(0xff7b29, 4.5, 18);
+    campFireLight.position.set(0, 1.5, 0);
+    campFireLight.castShadow = true;
+    scene.add(campFireLight);
+
+    const headLamp = new THREE.SpotLight(0xfff5e0, 2.5, 25, Math.PI / 5, 0.4, 1);
+    headLamp.position.set(0, 0.1, -0.1);
+    headLamp.target.position.set(0, -0.2, -5);
+    camera.add(headLamp);
+    camera.add(headLamp.target);
+
+    // --- COLLIDERS & INTERACTABLES ---
+    const colliders = [];
+    const oreNodes = [];
+    const lobbyGroup = new THREE.Group();
+    const caveGroup = new THREE.Group();
+    scene.add(lobbyGroup);
+    scene.add(caveGroup);
+
+    function addBoxCollider(parent, w, h, d, x, y, z, material, climbable = true) {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      mesh.updateMatrixWorld();
+      const box = new THREE.Box3().setFromObject(mesh);
+      colliders.push({ mesh, box, climbable, activeGroup: parent });
+      return mesh;
+    }
+
+    // --- MATERIALS ---
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4252, roughness: 0.9 });
+    const darkRockMat = new THREE.MeshStandardMaterial({ color: 0x242936, roughness: 0.95 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x6e472b, roughness: 0.8 });
+    const mossMat = new THREE.MeshStandardMaterial({ color: 0x2d5a3c, roughness: 0.85 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffbe55, emissive: 0x553300, roughness: 0.3 });
+
+    // --- BUILD BASE CAMP LOBBY ---
+    function buildLobby() {
+      addBoxCollider(lobbyGroup, 26, 1, 26, 0, -0.5, 0, darkRockMat, true);
+
+      // Perimeter Walls & Climbing Practice Boulders
+      addBoxCollider(lobbyGroup, 26, 7, 1, 0, 3.5, -13, stoneMat, true);
+      addBoxCollider(lobbyGroup, 1, 7, 26, -13, 3.5, 0, stoneMat, true);
+      addBoxCollider(lobbyGroup, 1, 7, 26, 13, 3.5, 0, stoneMat, true);
+      addBoxCollider(lobbyGroup, 26, 7, 1, 0, 3.5, 13, stoneMat, true);
+
+      // Climbing practice steps/wall on the right
+      addBoxCollider(lobbyGroup, 3, 1.2, 3, 8, 0.6, -2, mossMat, true);
+      addBoxCollider(lobbyGroup, 3, 2.4, 3, 8, 1.2, -5.5, stoneMat, true);
+      addBoxCollider(lobbyGroup, 3, 3.8, 3, 8, 1.9, -9, mossMat, true);
+
+      // Campfire in center
+      const fireBase = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.3, 12), stoneMat);
+      fireBase.position.set(0, 0.15, 0);
+      lobbyGroup.add(fireBase);
+
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.45, 1.1, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff6a00 })
+      );
+      flame.position.set(0, 0.7, 0);
+      flame.name = 'campfireFlame';
+      lobbyGroup.add(flame);
+
+      // Sell & Upgrade Wooden Booth
+      addBoxCollider(lobbyGroup, 3.5, 1.1, 1.6, -7.5, 0.55, -3, woodMat, true);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, 2.2), goldMat);
+      canopy.position.set(-7.5, 2.8, -3);
+      lobbyGroup.add(canopy);
+
+      // Cave Entrance Archway
+      addBoxCollider(lobbyGroup, 1.5, 4.5, 1.5, -2.5, 2.25, -11.5, stoneMat, true);
+      addBoxCollider(lobbyGroup, 1.5, 4.5, 1.5, 2.5, 2.25, -11.5, stoneMat, true);
+      addBoxCollider(lobbyGroup, 6.5, 1.2, 1.5, 0, 4.8, -11.5, stoneMat, true);
+
+      const portal = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.5, 4.2),
