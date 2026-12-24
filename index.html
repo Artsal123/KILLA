@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cave Climbers — Quest 3S Immersive VR</title>
+  <title>KILLA</title>
+  <link rel="manifest" href="./manifest.json" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
     body { overflow: hidden; background: #0c0e14; color: #f0f4f8; user-select: none; }
     canvas { display: block; width: 100vw; height: 100vh; }
 
@@ -18,7 +19,7 @@
       background: rgba(15, 20, 30, 0.85); border: 1px solid rgba(255, 190, 90, 0.45);
       border-radius: 12px; padding: 10px 14px;
     }
-    .title { font-size: 16px; font-weight: 800; color: #ffbe55; }
+    .title { font-size: 18px; font-weight: 900; letter-spacing: 1.5px; color: #ffbe55; }
     .sub { font-size: 12px; color: #a8b5c8; margin-top: 2px; }
     .stats { display: flex; gap: 14px; margin-top: 6px; font-weight: 700; font-size: 13px; }
     .stat-money { color: #5ef29c; }
@@ -27,25 +28,22 @@
     .actions { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
     button {
       background: #232d42; color: #fff; border: 1px solid #485b80;
-      padding: 8px 14px; border-radius: 8px; font-weight: 700; cursor: pointer;
+      padding: 8px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px;
     }
-    button:hover { background: #31405e; }
+    button.dl-btn { background: #1d4ed8; border-color: #60a5fa; }
 
     #vrLaunchBtn {
       position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
       background: #10b981; color: #052e16; border: 2px solid #6ee7b7;
       padding: 16px 36px; border-radius: 14px; font-size: 20px; font-weight: 900;
-      letter-spacing: 1px; cursor: pointer; z-index: 50;
-      box-shadow: 0 8px 28px rgba(16, 185, 129, 0.55);
+      cursor: pointer; z-index: 50; box-shadow: 0 8px 28px rgba(16, 185, 129, 0.55);
     }
-    #vrLaunchBtn:hover { background: #34d399; }
 
     #toast {
       position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
       background: rgba(15, 20, 30, 0.94); border: 1px solid #ffbe55;
       padding: 10px 20px; border-radius: 12px; font-weight: 600; font-size: 14px;
-      pointer-events: none; transition: opacity 0.25s; z-index: 15; text-align: center;
-      max-width: 90vw; line-height: 1.4;
+      pointer-events: none; z-index: 15; text-align: center; max-width: 90vw;
     }
   </style>
 </head>
@@ -53,7 +51,7 @@
 
   <div id="hud">
     <div class="panel">
-      <div class="title">CAVE CLIMBERS</div>
+      <div class="title">KILLA</div>
       <div class="sub" id="zoneLabel">Base Camp Lobby · Safe Zone</div>
       <div class="stats">
         <span class="stat-bag" id="bagStat">Backpack: 0 / 20</span>
@@ -62,18 +60,42 @@
     </div>
 
     <div class="actions">
-      <button id="btnLobby">CAMP LOBBY</button>
-      <button id="btnCave">ENTER CAVE 1</button>
-      <button id="btnSell">SELL ORES</button>
-      <button id="btnUpgrade">UPGRADE BAG ($25)</button>
+      <button id="btnLobby">LOBBY</button>
+      <button id="btnCave">CAVE 1</button>
+      <button id="btnSell">SELL</button>
+      <button id="btnUpgrade">BAG ($25)</button>
+      <button class="dl-btn" id="btnDownload">DOWNLOAD FILE</button>
     </div>
   </div>
 
-  <div id="toast">Tap REQUEST IMMERSIVE VR ACCESS below to allow VR on Quest 3S.</div>
-  <button id="vrLaunchBtn">REQUEST IMMERSIVE VR ACCESS</button>
+  <div id="toast">Launching KILLA in VR...</div>
+  <button id="vrLaunchBtn">ENTER KILLA VR</button>
+
+  <script>
+    window.onerror = function (msg) {
+      document.getElementById('toast').textContent = 'Error: ' + msg;
+    };
+
+    document.getElementById('btnDownload').onclick = function () {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'killa.html';
+      a.click();
+    };
+  </script>
 
   <script type="module">
-    import * as THREE from 'https://jsdelivr.net';
+    import * as THREE from 'https://unpkg.com';
+
+    const toastEl = document.getElementById('toast');
+    const vrLaunchBtn = document.getElementById('vrLaunchBtn');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.opacity = '1';
+    }
 
     const state = {
       zone: 'lobby',
@@ -97,65 +119,44 @@
     renderer.xr.setReferenceSpaceType('local-floor');
     document.body.appendChild(renderer.domElement);
 
-    const vrLaunchBtn = document.getElementById('vrLaunchBtn');
-
-    // Check current WebXR permission state if supported
-    async function checkXRPermission() {
-      if (navigator.permissions && navigator.permissions.query) {
-        try {
-          const status = await navigator.permissions.query({ name: 'xr' });
-          if (status.state === 'denied') {
-            showPersistentToast(
-              'VR Permission is currently BLOCKED in Quest Browser. Tap the Lock/Info icon in the URL bar → Permissions → Virtual Reality → Allow, then reload.'
-            );
-          }
-          status.onchange = () => {
-            if (status.state === 'granted') {
-              showToast('Immersive VR permission granted! Tap button to enter.');
-            }
-          };
-        } catch (e) {
-          // Some Quest Browser builds don't expose permissions.query({name:'xr'})
-        }
-      }
-    }
-
-    async function requestImmersiveExperience() {
+    async function enterVR(isAuto = false) {
+      if (renderer.xr.isPresenting) return;
       if (!navigator.xr) {
-        showPersistentToast('WebXR API unavailable. Make sure you are using Meta Quest Browser over HTTPS.');
+        showToast('WebXR unavailable. Open in Meta Quest Browser.');
         return;
       }
-
       try {
-        // Explicitly request immersive-vr session (triggers browser permission prompt if in 'prompt' state)
         const session = await navigator.xr.requestSession('immersive-vr', {
-          requiredFeatures: ['local-floor'],
-          optionalFeatures: ['bounded-floor', 'hand-tracking']
+          optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
         });
-
         await renderer.xr.setSession(session);
         vrLaunchBtn.style.display = 'none';
         toastEl.style.opacity = '0';
 
         session.addEventListener('end', () => {
           vrLaunchBtn.style.display = 'block';
-          vrLaunchBtn.textContent = 'RE-ENTER IMMERSIVE VR';
+          showToast('Exited VR. Tap anywhere or press ENTER KILLA VR.');
         });
       } catch (err) {
-        if (err.name === 'SecurityError' || err.name === 'NotAllowedError') {
-          showPersistentToast(
-            'Permission blocked by Quest Browser! Tap the Lock/Settings icon left of the website URL → Site Settings / Permissions → Allow Immersive / VR, then refresh.'
-          );
+        if (isAuto) {
+          showToast('Tap anywhere on screen to enter KILLA VR!');
         } else {
-          showPersistentToast('Could not start VR (' + err.name + '): ' + err.message);
+          showToast('VR Notice (' + err.name + '): ' + err.message);
         }
       }
     }
 
-    vrLaunchBtn.addEventListener('click', requestImmersiveExperience);
-    checkXRPermission();
+    // Attempt automatic VR entry immediately on load
+    enterVR(true);
 
-    // Player Rig & Physics
+    // Also enter VR if user taps anywhere on the screen or clicks the button
+    vrLaunchBtn.addEventListener('click', () => enterVR(false));
+    renderer.domElement.addEventListener('pointerdown', () => {
+      if (!renderer.xr.isPresenting) {
+        enterVR(false);
+      }
+    });
+
     const playerRig = new THREE.Group();
     playerRig.position.set(0, 0, 6);
     scene.add(playerRig);
@@ -173,8 +174,7 @@
       jumpForce: 8.8
     };
 
-    const hemiLight = new THREE.HemisphereLight(0x8ab4f8, 0x2b2118, 1.05);
-    scene.add(hemiLight);
+    scene.add(new THREE.HemisphereLight(0x8ab4f8, 0x2b2118, 1.05));
 
     const campFireLight = new THREE.PointLight(0xff7b29, 4.8, 20);
     campFireLight.position.set(0, 1.5, 0);
@@ -247,18 +247,18 @@
         new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
       );
       portal.position.set(0, 2.1, -11.5);
-      portal.name = 'cavePortal';
       lobbyGroup.add(portal);
     }
 
     function buildCave() {
+      addBoxCollider(caveGroup, 34, 1, 34, 0, -0.5, 0, darkRockMat, true);
+      addBoxCollider(caveGroup, 34, 12, 1, 0, 6, -17, stoneMat, true);
+      addBoxCollider(caveGroup, 34, 12, 1, 0, 6, 17, stoneMat, true);
+      addBoxCollider(caveGroup, 1, 12, 34, -17, 6, 0, stoneMat, true);
+      addBoxCollider(caveGroup, 1, 12, 34, 17, 6, 0, stoneMat, true);
+
+      addBoxCollider(caveGroup, 4, 2.2, 4, -5, 1.1, -4, stoneMat, true);
 Use code with caution.
-addBoxCollider(caveGroup, 34, 1, 34, 0, -0.5, 0, darkRockMat, true);
-addBoxCollider(caveGroup, 34, 12, 1, 0, 6, -17, stoneMat, true);
-addBoxCollider(caveGroup, 34, 12, 1, 0, 6, 17, stoneMat, true);
-addBoxCollider(caveGroup, 1, 12, 34, -17, 6, 0, stoneMat, true);
-addBoxCollider(caveGroup, 1, 12, 34, 17, 6, 0, stoneMat, true);
-addBoxCollider(caveGroup, 4, 2.2, 4, -5, 1.1, -4, stoneMat, true);
 addBoxCollider(caveGroup, 4, 4.2, 4, -9, 2.1, -9, mossMat, true);
 addBoxCollider(caveGroup, 5, 3.0, 5, 7, 1.5, -6, stoneMat, true);
 addBoxCollider(caveGroup, 4, 5.5, 4, 10, 2.75, -12, stoneMat, true);
@@ -333,7 +333,7 @@ avatarGroup.add(backpack);
 const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), goldMat);
 const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), goldMat);
 scene.add(leftHand, rightHand);
-// VR Controllers & Gorilla-style Surface Push Climbing
+// VR Controllers & Climbing
 const controller0 = renderer.xr.getController(0);
 const controller1 = renderer.xr.getController(1);
 playerRig.add(controller0);
@@ -418,25 +418,12 @@ tryMineOre();
 }
 });
 const raycaster = new THREE.Raycaster();
-const toastEl = document.getElementById('toast');
-let toastTimeout;
-function showToast(msg) {
-toastEl.textContent = msg;
-toastEl.style.opacity = '1';
-clearTimeout(toastTimeout);
-toastTimeout = setTimeout(() => { toastEl.style.opacity = '0'; }, 3200);
-}
-function showPersistentToast(msg) {
-toastEl.textContent = msg;
-toastEl.style.opacity = '1';
-clearTimeout(toastTimeout);
-}
 function updateHUD() {
 document.getElementById('zoneLabel').textContent =
 state.zone === 'lobby' ? 'Base Camp Lobby · Safe Zone' : 'Cave ' + state.caveLevel + ' · Copper / Iron / Crystal';
 document.getElementById('bagStat').textContent = 'Backpack: ' + state.oreCount + ' / ' + state.bagCapacity;
 document.getElementById('moneyStat').textContent = 'Money: $' + state.money;
-document.getElementById('btnUpgrade').textContent = 'UPGRADE BAG ($' + state.upgradeCost + ')';
+document.getElementById('btnUpgrade').textContent = 'BAG ($' + state.upgradeCost + ')';
 const fillRatio = 1 + (state.oreCount / state.bagCapacity) * 0.45;
 backpack.scale.set(fillRatio, fillRatio, fillRatio);
 }
@@ -615,4 +602,3 @@ camera.aspect = window.innerWidth / window.innerHeight;
 camera.updateProjectionMatrix();
 renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
