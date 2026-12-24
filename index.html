@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cave Climbers — Quest 3S Immersive VR</title>
+  <title>Cave Climbers — Quest 3S</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
     body { overflow: hidden; background: #0c0e14; color: #f0f4f8; user-select: none; }
     canvas { display: block; width: 100vw; height: 100vh; }
 
@@ -29,23 +29,19 @@
       background: #232d42; color: #fff; border: 1px solid #485b80;
       padding: 8px 14px; border-radius: 8px; font-weight: 700; cursor: pointer;
     }
-    button:hover { background: #31405e; }
 
     #vrLaunchBtn {
       position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
       background: #10b981; color: #052e16; border: 2px solid #6ee7b7;
       padding: 16px 36px; border-radius: 14px; font-size: 20px; font-weight: 900;
-      letter-spacing: 1px; cursor: pointer; z-index: 50;
-      box-shadow: 0 8px 28px rgba(16, 185, 129, 0.55);
+      cursor: pointer; z-index: 50; box-shadow: 0 8px 28px rgba(16, 185, 129, 0.55);
     }
-    #vrLaunchBtn:hover { background: #34d399; }
 
     #toast {
       position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
       background: rgba(15, 20, 30, 0.94); border: 1px solid #ffbe55;
       padding: 10px 20px; border-radius: 12px; font-weight: 600; font-size: 14px;
-      pointer-events: none; transition: opacity 0.25s; z-index: 15; text-align: center;
-      max-width: 90vw; line-height: 1.4;
+      pointer-events: none; z-index: 15; text-align: center; max-width: 90vw;
     }
   </style>
 </head>
@@ -69,11 +65,27 @@
     </div>
   </div>
 
-  <div id="toast">Tap REQUEST IMMERSIVE VR ACCESS below to allow VR on Quest 3S.</div>
-  <button id="vrLaunchBtn">REQUEST IMMERSIVE VR ACCESS</button>
+  <div id="toast">Loading 3D scene...</div>
+  <button id="vrLaunchBtn">ENTER IMMERSIVE VR</button>
+
+  <script>
+    window.onerror = function (msg) {
+      document.getElementById('toast').textContent = 'Script Error: ' + msg;
+    };
+  </script>
 
   <script type="module">
-    import * as THREE from 'https://jsdelivr.net';
+    import * as THREE from 'https://unpkg.com';
+
+    const toastEl = document.getElementById('toast');
+    const vrLaunchBtn = document.getElementById('vrLaunchBtn');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.opacity = '1';
+    }
+
+    showToast('3D Lobby Ready! Tap ENTER IMMERSIVE VR below.');
 
     const state = {
       zone: 'lobby',
@@ -97,65 +109,30 @@
     renderer.xr.setReferenceSpaceType('local-floor');
     document.body.appendChild(renderer.domElement);
 
-    const vrLaunchBtn = document.getElementById('vrLaunchBtn');
-
-    // Check current WebXR permission state if supported
-    async function checkXRPermission() {
-      if (navigator.permissions && navigator.permissions.query) {
-        try {
-          const status = await navigator.permissions.query({ name: 'xr' });
-          if (status.state === 'denied') {
-            showPersistentToast(
-              'VR Permission is currently BLOCKED in Quest Browser. Tap the Lock/Info icon in the URL bar → Permissions → Virtual Reality → Allow, then reload.'
-            );
-          }
-          status.onchange = () => {
-            if (status.state === 'granted') {
-              showToast('Immersive VR permission granted! Tap button to enter.');
-            }
-          };
-        } catch (e) {
-          // Some Quest Browser builds don't expose permissions.query({name:'xr'})
-        }
-      }
-    }
-
-    async function requestImmersiveExperience() {
+    vrLaunchBtn.addEventListener('click', async () => {
       if (!navigator.xr) {
-        showPersistentToast('WebXR API unavailable. Make sure you are using Meta Quest Browser over HTTPS.');
+        showToast('WebXR not found. Open in Meta Quest Browser.');
         return;
       }
-
       try {
-        // Explicitly request immersive-vr session (triggers browser permission prompt if in 'prompt' state)
+        showToast('Requesting Immersive VR permission...');
         const session = await navigator.xr.requestSession('immersive-vr', {
           requiredFeatures: ['local-floor'],
           optionalFeatures: ['bounded-floor', 'hand-tracking']
         });
-
         await renderer.xr.setSession(session);
         vrLaunchBtn.style.display = 'none';
         toastEl.style.opacity = '0';
 
         session.addEventListener('end', () => {
           vrLaunchBtn.style.display = 'block';
-          vrLaunchBtn.textContent = 'RE-ENTER IMMERSIVE VR';
+          showToast('Exited VR. Tap button to re-enter.');
         });
       } catch (err) {
-        if (err.name === 'SecurityError' || err.name === 'NotAllowedError') {
-          showPersistentToast(
-            'Permission blocked by Quest Browser! Tap the Lock/Settings icon left of the website URL → Site Settings / Permissions → Allow Immersive / VR, then refresh.'
-          );
-        } else {
-          showPersistentToast('Could not start VR (' + err.name + '): ' + err.message);
-        }
+        showToast('VR Prompt Result (' + err.name + '): ' + err.message);
       }
-    }
+    });
 
-    vrLaunchBtn.addEventListener('click', requestImmersiveExperience);
-    checkXRPermission();
-
-    // Player Rig & Physics
     const playerRig = new THREE.Group();
     playerRig.position.set(0, 0, 6);
     scene.add(playerRig);
@@ -173,8 +150,7 @@
       jumpForce: 8.8
     };
 
-    const hemiLight = new THREE.HemisphereLight(0x8ab4f8, 0x2b2118, 1.05);
-    scene.add(hemiLight);
+    scene.add(new THREE.HemisphereLight(0x8ab4f8, 0x2b2118, 1.05));
 
     const campFireLight = new THREE.PointLight(0xff7b29, 4.8, 20);
     campFireLight.position.set(0, 1.5, 0);
@@ -247,8 +223,31 @@
         new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
       );
       portal.position.set(0, 2.1, -11.5);
-      portal.name = 'cavePortal';
       lobbyGroup.add(portal);
     }
 
     function buildCave() {
+      addBoxCollider(caveGroup, 34, 1, 34, 0, -0.5, 0, darkRockMat, true);
+      addBoxCollider(caveGroup, 34, 12, 1, 0, 6, -17, stoneMat, true);
+      addBoxCollider(caveGroup, 34, 12, 1, 0, 6, 17, stoneMat, true);
+      addBoxCollider(caveGroup, 1, 12, 34, -17, 6, 0, stoneMat, true);
+      addBoxCollider(caveGroup, 1, 12, 34, 17, 6, 0, stoneMat, true);
+
+      addBoxCollider(caveGroup, 4, 2.2, 4, -5, 1.1, -4, stoneMat, true);
+      addBoxCollider(caveGroup, 4, 4.2, 4, -9, 2.1, -9, mossMat, true);
+      addBoxCollider(caveGroup, 5, 3.0, 5, 7, 1.5, -6, stoneMat, true);
+      addBoxCollider(caveGroup, 4, 5.5, 4, 10, 2.75, -12, stoneMat, true);
+      addBoxCollider(caveGroup, 6, 1.6, 4, 0, 0.8, 6, stoneMat, true);
+
+      const oreLocations = [
+        { pos: [-5, 2.6, -4], type: 'Copper', val: 5, color: 0xf97316 },
+        { pos: [-9, 4.6, -9], type: 'Iron', val: 10, color: 0x38bdf8 },
+        { pos: [7, 3.4, -6], type: 'Copper', val: 5, color: 0xf97316 },
+        { pos: [10, 5.9, -12], type: 'Crystal', val: 20, color: 0xc084fc },
+        { pos: [0, 2.0, 6], type: 'Copper', val: 5, color: 0xf97316 },
+        { pos: [-12, 0.6, 8], type: 'Iron', val: 10, color: 0x38bdf8 },
+        { pos: [12, 0.6, 5], type: 'Copper', val: 5, color: 0xf97316 }
+      ];
+
+      oreLocations.forEach((o) => {
+        const oreMesh = new THREE.Mesh(
