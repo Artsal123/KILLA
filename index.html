@@ -185,11 +185,14 @@ try{
     previousRigPosition.copy(rigNow);hasPreviousRigPosition=true;
     return handSupported;
   }
-  async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);view.position.y=-0.7;await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);hasPreviousRigPosition=false;document.getElementById('vr').style.display='none';say('Body + hand support active!');session.addEventListener('end',()=>{view.position.y=0;camera.position.set(0,.95,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(`Could not start VR: ${e.message}`);}}
+  async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);view.position.y=0;calibrate=30;await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);hasPreviousRigPosition=false;document.getElementById('vr').style.display='none';say('Body + hand support active!');session.addEventListener('end',()=>{view.position.y=0;camera.position.set(0,.95,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(`Could not start VR: ${e.message}`);}}
   document.getElementById('vr').onclick=enterVR;
 
+  let calibrate=0;
   function update(dt,t){
     const vrMode=renderer.xr.isPresenting;
+    // After a few VR frames, put your eyes 1 m above the floor, whatever your real height
+    if(vrMode&&calibrate>0&&--calibrate===0){view.position.y=1-camera.position.y;handState.forEach(h=>h.hasPrev=false);}
     if(!vrMode){
       camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
       const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
@@ -215,6 +218,8 @@ try{
       physics.v.y=0;
     }
     rig.position.addScaledVector(physics.v,dt);
+    // Never go below the floor
+    if(rig.position.y<0){rig.position.y=0;physics.v.y=Math.max(0,physics.v.y);}
     physics.onGround=false;
     const activeGroup=state.zone==='lobby'?lobby:cave;
     let landingY=-Infinity;
