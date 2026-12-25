@@ -74,7 +74,7 @@ try{
 
   // --- LEGLESS PLAYER MODEL ---
   const playerModel=new THREE.Group();
-  playerModel.scale.setScalar(.45);
+  playerModel.scale.setScalar(.35);
   scene.add(playerModel);
   const suitMat=mat(0x2563eb,.55),trimMat=mat(0x1e3a8a,.7),skinMat=mat(0xf1c27d,.5),packMat=mat(0xd97706,.65);
   const torsoRadius=0.28,torsoHeight=0.18;
@@ -225,6 +225,8 @@ try{
         physics.v.y=physics.jumpSpeed;physics.onGround=false;physics.coyoteTime=0;
       }
     }
+    // Standing up after VR starts (even at 7 ft) keeps your eyes near game height
+    if(vrMode&&calibrate===0&&!wasPlanted){const over=camera.position.y+view.position.y-1.15;if(over>0){view.position.y-=over;handState.forEach(h=>h.grip=null);}}
     const handSupported=vrMode?updateGorillaLocomotion(dt):false;
     const oldY=rig.position.y;
     if(!vrMode||!handSupported||physics.v.y>0){
