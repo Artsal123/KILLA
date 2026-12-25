@@ -15,7 +15,7 @@
   <div class="panel"><div class="title">KILLA</div><div class="sub" id="zone">BASE CAMP · SAFE ZONE</div><div class="stats"><span class="bag" id="bag">Backpack: 0 / 20</span><span class="money" id="cash">Money: $0</span></div></div>
   <div class="actions"><button id="lobby">LOBBY</button><button id="cave">ENTER CAVE 1</button><button id="mine">MINE</button><button id="sell">SELL ORES</button><button id="upgrade">BAG ($25)</button></div>
 </div>
-<div id="toast">Starting KILLA…</div><div id="help">VR: hands OR body support you on surfaces. Push down on the floor with a hand to jump. No grip needed. Headset view follows your head. Trigger to mine. Desktop: WASD + mouse, SPACE to jump.</div>
+<div id="toast">Starting KILLA…</div><div id="help">VR: hands OR bottom of torso support you on surfaces. Push down on the floor with a hand to jump. Trigger to mine. Desktop: WASD + mouse, SPACE to jump.</div>
 <button id="vr">ENTER KILLA VR</button>
 <div id="error"><strong>KILLA could not start.</strong><br><br><span id="errorText"></span><br><br>Check your internet connection and reopen this page. The game needs the Three.js library from its CDN.</div>
 <script type="module">
@@ -33,7 +33,7 @@ try{
   const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b1220);scene.fog=new THREE.Fog(0x0b1220,24,65);
   const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,120);
   const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');document.body.appendChild(renderer.domElement);
-  const rig=new THREE.Group();rig.position.set(0,0,7);scene.add(rig);rig.add(camera);camera.position.set(0,1.65,0);
+  const rig=new THREE.Group();rig.position.set(0,0,7);scene.add(rig);rig.add(camera);camera.position.set(0,1.45,0);
   scene.add(new THREE.HemisphereLight(0xb9d7ff,0x342719,1.5));const sun=new THREE.DirectionalLight(0xffdfad,1.2);sun.position.set(5,12,7);scene.add(sun);
   const campLight=new THREE.PointLight(0xff7b29,3.5,18);campLight.position.set(0,2,0);scene.add(campLight);
   const lobby=new THREE.Group(),cave=new THREE.Group();scene.add(lobby,cave);
@@ -41,6 +41,7 @@ try{
   const mat=(c,r=.85,em=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,emissive:em});
   const rock=mat(0x424b5c),dark=mat(0x202a38),wood=mat(0x76502e),moss=mat(0x315b48),gold=mat(0xffbd55,.35,0x553000);
   function box(parent,w,h,d,x,y,z,m,solid=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);parent.add(o);if(solid){o.updateMatrixWorld();colliders.push({box:new THREE.Box3().setFromObject(o),group:parent});}return o;}
+
   function buildLobby(){
     box(lobby,26,1,26,0,-.5,0,dark);box(lobby,26,7,1,0,3.5,-13,rock);box(lobby,1,7,26,-13,3.5,0,rock);box(lobby,1,7,26,13,3.5,0,rock);box(lobby,26,7,1,0,3.5,13,rock);
     box(lobby,3.5,1.2,3.5,8,.6,-2,moss);box(lobby,3,2.5,3,8,1.25,-5.5,rock);box(lobby,3,3.8,3,8,1.9,-9,moss);
@@ -57,149 +58,261 @@ try{
     addOre(-5,2.6,-4,'Copper',5,0xf97316);addOre(-9,4.6,-9,'Iron',10,0x8fb9d8);addOre(7,3.4,-6,'Copper',5,0xf97316);addOre(10,5.9,-12,'Crystal',20,0xc084fc);addOre(0,2,6,'Copper',5,0xf97316);addOre(-12,.6,8,'Iron',10,0x8fb9d8);addOre(12,.6,5,'Copper',5,0xf97316);
   }
   buildLobby();buildCave();cave.visible=false;
-  const state={zone:'lobby',count:0,capacity:20,money:0,pending:0,upgrade:25};
-  // Desktop uses floor/platform physics. In VR, hands are the player's only support.
-  const physics={v:new THREE.Vector3(),gravity:-22,terminalVelocity:-32,jumpSpeed:8.5,onGround:false,coyoteTime:0,groundHeight:0};
-  const keys={};let yaw=0,pitch=0,locked=false;
-  function hud(){document.getElementById('zone').textContent=state.zone==='lobby'?'BASE CAMP · SAFE ZONE':'CAVE 1 · COPPER / IRON / CRYSTAL';document.getElementById('bag').textContent=`Backpack: ${state.count} / ${state.capacity}`;document.getElementById('cash').textContent=`Money: $${state.money}`;document.getElementById('upgrade').textContent=`BAG ($${state.upgrade})`;}
-  function zone(to){state.zone=to;lobby.visible=to==='lobby';cave.visible=to==='cave';rig.position.set(0,0, to==='lobby'?7:12);physics.v.set(0,0,0);physics.onGround=true;physics.coyoteTime=.12;hud();say(to==='lobby'?'Back at Base Camp. Sell your ores here!':'You entered Cave 1. Look at glowing ores and press MINE.');}
-  function mine(){if(state.zone!=='cave'){say('Enter Cave 1 before mining.');return;}if(state.count>=state.capacity){say('Backpack full! Return to the lobby and sell your ores.');return;}const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects(ores.filter(o=>o.visible),false);if(!hits.length||hits[0].distance>5){say('No ore in reach. Look directly at a glowing crystal.');return;}const o=hits[0].object;o.visible=false;o.userData.respawn=10;state.count++;state.pending+=o.userData.value;hud();say(`Mined ${o.userData.name}! +$${o.userData.value} value.`);}
-  document.getElementById('lobby').onclick=()=>zone('lobby');document.getElementById('cave').onclick=()=>zone('cave');document.getElementById('mine').onclick=mine;
-  document.getElementById('sell').onclick=()=>{if(!state.count){say('Your backpack is empty.');return;}state.money+=state.pending;const earned=state.pending;state.count=0;state.pending=0;hud();say(`Sold your ores for $${earned}!`);};
-  document.getElementById('upgrade').onclick=()=>{if(state.money<state.upgrade){say(`You need $${state.upgrade} for a bigger backpack.`);return;}state.money-=state.upgrade;state.capacity+=10;state.upgrade=Math.round(state.upgrade*1.6);hud();say(`Backpack upgraded to ${state.capacity} slots!`);};
-  window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE'||e.code==='KeyF')mine();});window.addEventListener('keyup',e=>keys[e.code]=false);
-  renderer.domElement.addEventListener('click',()=>{if(!renderer.xr.isPresenting){if(!locked&&renderer.domElement.requestPointerLock){renderer.domElement.requestPointerLock();}else mine();}});
-  document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;});document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.002;pitch-=e.movementY*.002;pitch=THREE.MathUtils.clamp(pitch,-1.45,1.45);}});
-  const controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
-  const handMat=new THREE.MeshStandardMaterial({color:0xffc15a,emissive:0x553000,roughness:.4});
-  const handMeshes=controllers.map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.12,16,12),handMat);scene.add(m);return m;});
-  const handState=controllers.map((ctrl,i)=>{
-    rig.add(ctrl);
-    const h={ctrl,mesh:handMeshes[i],prev:new THREE.Vector3(),hasPrev:false};
-    ctrl.addEventListener('selectstart',()=>{
-      const p=new THREE.Vector3();ctrl.getWorldPosition(p);
-      const ray=new THREE.Raycaster(p,new THREE.Vector3(0,0,-1).applyQuaternion(ctrl.quaternion),0,5);
-      if(state.zone==='cave'){const hits=ray.intersectObjects(ores.filter(o=>o.visible),false);if(hits.length){const o=hits[0].object;if(state.count<state.capacity){state.count++;state.pending+=o.userData.value;o.visible=false;o.userData.respawn=10;hud();say(`Mined ${o.userData.name}!`);}else say('Backpack full!');}}
-    });
-    return h;
-  });
-  const previousRigPosition=new THREE.Vector3();
-  let hasPreviousRigPosition=false;
-  function updateGorillaLocomotion(dt){
-    let handSupported=false;
-    const rigNow=rig.getWorldPosition(new THREE.Vector3());
-    const rigDelta=hasPreviousRigPosition?rigNow.clone().sub(previousRigPosition):new THREE.Vector3();
-    handState.forEach((h)=>{
-      const world=new THREE.Vector3();h.ctrl.getWorldPosition(world);h.mesh.position.copy(world);
-      // Grip-free arm locomotion: a hand plants when it gets near a wall, rock,
-      // or the floor. A generous reach lets Quest players push without crouching
-      // all the way down to the rendered floor.
-      let touching=false;
-      const reach=.30;
-      for(const c of colliders){
-        if(!c.group.visible)continue;
-        const closest=c.box.clampPoint(world,new THREE.Vector3());
-        if(closest.distanceTo(world)<=reach){touching=true;break;}
-      }
-      // Explicit floor contact at y=0 also works if the floor box is missed.
-      if(world.y<=.22)touching=true;
-      if(touching)handSupported=true;
-      if(h.hasPrev&&touching){
-        const handMotion=world.clone().sub(h.prev).sub(rigDelta);
-        // A planted hand anchors to the surface: moving it pushes the body
-        // the opposite way, without requiring a grip or trigger button.
-        const push=handMotion.clone().multiplyScalar(-1);
-        rig.position.add(push);
-        physics.v.addScaledVector(push,Math.min(1,dt*10));
-        // Pressing a planted hand down against the floor launches the body upward.
-        if(world.y<0.55 && handMotion.y < -0.035){
-          physics.v.y=Math.max(physics.v.y,physics.jumpSpeed);
-          handSupported=false;
-        }
-        const speed=physics.v.length();if(speed>11)physics.v.multiplyScalar(11/speed);
-      }
-      h.prev.copy(world);h.hasPrev=true;
-    });
-    previousRigPosition.copy(rigNow);hasPreviousRigPosition=true;
-    return handSupported;
-  }
-  async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);hasPreviousRigPosition=false;document.getElementById('vr').style.display='none';say('Body + hand support: stand on floors/platforms, or hold surfaces with your hands. Push down on the floor to jump. No grip needed.');session.addEventListener('end',()=>{camera.position.set(0,1.65,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(`Could not start VR: ${e.message}`);}}
-  document.getElementById('vr').onclick=enterVR;
-  function update(dt,t){
-    if(!renderer.xr.isPresenting){
-      camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
-      const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-      const r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
-      const d=new THREE.Vector3();
-      if(keys.KeyW||keys.ArrowUp)d.add(f);
-      if(keys.KeyS||keys.ArrowDown)d.sub(f);
-      if(keys.KeyD||keys.ArrowRight)d.add(r);
-      if(keys.KeyA||keys.ArrowLeft)d.sub(r);
-      if(d.lengthSq())d.normalize();
-      const speed=keys.ShiftLeft?9:5.5;
-      physics.v.x=THREE.MathUtils.lerp(physics.v.x,d.x*speed,Math.min(1,12*dt));
-      physics.v.z=THREE.MathUtils.lerp(physics.v.z,d.z*speed,Math.min(1,12*dt));
-      if(keys.Space&&(physics.onGround||physics.coyoteTime>0)){
-        physics.v.y=physics.jumpSpeed;physics.onGround=false;physics.coyoteTime=0;
-      }
-    }
 
-    // In Quest VR, either a planted hand OR the player's body/feet can support
-    // the player. The body can stand on floors and raised platforms; releasing
-    // all support causes gravity to pull the player down.
-    const vrMode=renderer.xr.isPresenting;
-    const handSupported=vrMode?updateGorillaLocomotion(dt):false;
-    const oldY=rig.position.y;
-    if(!vrMode || !handSupported){
-      physics.v.y=Math.max(physics.terminalVelocity,physics.v.y+physics.gravity*dt);
-    }else{
-      physics.v.y=0;
-    }
-    rig.position.addScaledVector(physics.v,dt);
-    physics.onGround=false;
+  // --- LIVE LOBBY MIRROR ---
+  const mirrorRT=new THREE.WebGLRenderTarget(512,512);
+  const mirrorCam=new THREE.PerspectiveCamera(50,1,.1,40);
+  mirrorCam.position.set(-5.5,1.45,-12.0);
+  mirrorCam.lookAt(-5.5,1.1,0);
+  const mirrorFrame=new THREE.Mesh(new THREE.BoxGeometry(3.0,3.2,.25),wood);
+  mirrorFrame.position.set(-5.5,1.65,-12.4);
+  lobby.add(mirrorFrame);
+  const mirrorSurface=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.8),new THREE.MeshBasicMaterial({map:mirrorRT.texture}));
+  mirrorSurface.position.set(-5.5,1.65,-12.26);
+  mirrorSurface.scale.x=-1;
+  lobby.add(mirrorSurface);
 
-    // Body/feet collision is active in desktop AND VR. The rig origin is the
-    // player's feet, so the body can stand on the floor and raised platforms.
-    const activeGroup=state.zone==='lobby'?lobby:cave;
-    let landingY=-Infinity;
-    for(const c of colliders){
-      if(c.group!==activeGroup)continue;
-      const b=c.box;
-      const insideXZ=rig.position.x+0.22>b.min.x&&rig.position.x-0.22<b.max.x&&rig.position.z+0.22>b.min.z&&rig.position.z-0.22<b.max.z;
-      const horizontalSurface=(b.max.x-b.min.x)>1.5&&(b.max.z-b.min.z)>1.5;
-      const crossedTop=oldY>=b.max.y-0.20&&rig.position.y<=b.max.y+0.03;
-      const alreadyOnTop=Math.abs(rig.position.y-b.max.y)<0.08;
-      if(insideXZ&&horizontalSurface&&(crossedTop||alreadyOnTop)&&physics.v.y<=0)landingY=Math.max(landingY,b.max.y);
-    }
-    if(landingY>-Infinity){
-      rig.position.y=landingY;physics.v.y=0;physics.onGround=true;physics.groundHeight=landingY;physics.coyoteTime=0.12;
-    }else if(!vrMode){
-      physics.coyoteTime=Math.max(0,physics.coyoteTime-dt);
-    }
+  // --- FULL LEGLESS PLAYER MODEL (Gorilla-Tag Style Torso Base Support) ---
+  const playerModel=new THREE.Group();
+  scene.add(playerModel);
 
-    // Recover if the player falls below the world after releasing both hands.
-    if(vrMode && rig.position.y < -12){
-      rig.position.set(0,0,state.zone==='lobby'?7:12);
-      physics.v.set(0,0,0);
-      handState.forEach(h=>h.hasPrev=false);
-      say('Respawned — reach out and touch a surface with a hand to support yourself.');
-    }
+  const suitMat=mat(0x2563eb,.55);
+  const trimMat=mat(0x1e3a8a,.7);
+  const skinMat=mat(0xf1c27d,.5);
+  const packMat=mat(0xd97706,.65);
 
-    // Keep the player inside the active room.
-    const bound=state.zone==='lobby'?12:16;
-    rig.position.x=THREE.MathUtils.clamp(rig.position.x,-bound,bound);
-    rig.position.z=THREE.MathUtils.clamp(rig.position.z,-bound,bound);
+  // Legless torso: rounded capsule whose bottom rests directly on surfaces (y = 0 at base)
+  const torsoRadius=0.28;
+  const torsoHeight=0.52;
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(torsoRadius,torsoHeight,8,16),suitMat);
+  torso.position.y=torsoRadius+torsoHeight*0.5; // Bottom of capsule touches y = 0
+  playerModel.add(torso);
 
-    // Walk through the lobby portal to enter the cave.
-    if(state.zone==='lobby'&&rig.position.z< -9.7&&Math.abs(rig.position.x)<2.2)zone('cave');
-    const flame=lobby.getObjectByName('flame');if(flame)flame.scale.y=.9+Math.sin(t*12)*.16;
-    ores.forEach(o=>{if(o.visible)o.rotation.y+=dt;if(!o.visible&&o.userData.respawn>0){o.userData.respawn-=dt;if(o.userData.respawn<=0)o.visible=true;}});
-  }
-  const clock=new THREE.Clock();renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);update(dt,clock.elapsedTime);renderer.render(scene,camera);});
-  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-  zone('lobby');say('KILLA is ready! Press ENTER CAVE 1 to start.');
+  // Base support pad at bottom of torso (no legs!)
+  const basePad=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.20,0.12,16),trimMat);
+  basePad.position.y=0.08;
+  playerModel.add(basePad);
+
+  // Chest harness strap
+  const strap=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.10,0.46),trimMat);
+  strap.position.y=0.68;
+  playerModel.add(strap);
+
+  // Backpack (scales as you fill it with ores)
+  const backpack=new THREE.Mesh(new THREE.BoxGeometry(0.38,0.44,0.24),packMat);
+  backpack.position.set(0,0.65,0.28);
+  playerModel.add(backpack);
+
+  // Head + Miner Helmet + Glowing Headlamp
+  const headGroup=new THREE.Group();
+  headGroup.position.y=1.18;
+  const headMesh=new THREE.Mesh(new THREE.SphereGeometry(0.21,16,16),skinMat);
+  const helmetMesh=new THREE.Mesh(new THREE.SphereGeometry(0.228,16,12,0,Math.PI*2,0,Math.PI*0.55),gold);
+  const visorBrim=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.03,0.14),gold);
+  visorBrim.position.set(0,0.03,-0.20);
+  const lampHousing=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.08,12),trimMat);
+  lampHousing.rotation.x=Math.PI/2;
+  lampHousing.position.set(0,0.09,-0.21);
+  const lampLens=new THREE.Mesh(new THREE.CircleGeometry(0.045,12),new THREE.MeshBasicMaterial({color:0xffffff}));
+  lampLens.position.set(0,0.09,-0.252);
+  lampLens.rotation.y=Math.PI;
+  headGroup.add(headMesh,helmetMesh,visorBrim,lampHousing,lampLens);
+playerModel.add(headGroup);
+// Articulated Arms (connecting shoulders to hands)
+const armMat=mat(0x1d4ed8,.6);
+const leftArm=new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.055,1,10),armMat);
+const rightArm=new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.055,1,10),armMat);
+scene.add(leftArm,rightArm);
+function updateArmMesh(armMesh,shoulderWorld,handWorld){
+const dir=new THREE.Vector3().subVectors(handWorld,shoulderWorld);
+const len=Math.max(0.05,dir.length());
+armMesh.position.copy(shoulderWorld).addScaledVector(dir,0.5);
+armMesh.scale.set(1,len,1);
+armMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+}
+const state={zone:'lobby',count:0,capacity:20,money:0,pending:0,upgrade:25};
+// Bottom of the legless torso (y = 0 at torso base) supports the player
+const physics={v:new THREE.Vector3(),gravity:-22,terminalVelocity:-32,jumpSpeed:8.5,onGround:false,coyoteTime:0,groundHeight:0,torsoRadius:0.30};
+const keys={};let yaw=0,pitch=0,locked=false;
+function hud(){
+document.getElementById('zone').textContent=state.zone==='lobby'?'BASE CAMP · SAFE ZONE':'CAVE 1 · COPPER / IRON / CRYSTAL';
+document.getElementById('bag').textContent=Backpack: ${state.count} / ${state.capacity};
+document.getElementById('cash').textContent=Money: $${state.money};
+document.getElementById('upgrade').textContent=BAG ($${state.upgrade});
+const fillScale=1+(state.count/state.capacity)0.45;
+backpack.scale.set(fillScale,fillScale,fillScale);
+}
+function zone(to){state.zone=to;lobby.visible=to==='lobby';cave.visible=to==='cave';rig.position.set(0,0,to==='lobby'?7:12);physics.v.set(0,0,0);physics.onGround=true;physics.coyoteTime=.12;hud();say(to==='lobby'?'Back at Base Camp. Look in the mirror on the left to see your climber!':'You entered Cave 1. Look at glowing ores and press MINE.');}
+function mine(){if(state.zone!=='cave'){say('Enter Cave 1 before mining.');return;}if(state.count>=state.capacity){say('Backpack full! Return to the lobby and sell your ores.');return;}const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects(ores.filter(o=>o.visible),false);if(!hits.length||hits[0].distance>5){say('No ore in reach. Look directly at a glowing crystal.');return;}const o=hits[0].object;o.visible=false;o.userData.respawn=10;state.count++;state.pending+=o.userData.value;hud();say(Mined ${o.userData.name}! +$${o.userData.value} value.);}
+document.getElementById('lobby').onclick=()=>zone('lobby');document.getElementById('cave').onclick=()=>zone('cave');document.getElementById('mine').onclick=mine;
+document.getElementById('sell').onclick=()=>{if(!state.count){say('Your backpack is empty.');return;}state.money+=state.pending;const earned=state.pending;state.count=0;state.pending=0;hud();say(Sold your ores for $${earned}!);};
+document.getElementById('upgrade').onclick=()=>{if(state.money<state.upgrade){say(You need $${state.upgrade} for a bigger backpack.);return;}state.money-=state.upgrade;state.capacity+=10;state.upgrade=Math.round(state.upgrade1.6);hud();say(Backpack upgraded to ${state.capacity} slots!);};
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE'||e.code==='KeyF')mine();});window.addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('click',()=>{if(!renderer.xr.isPresenting){if(!locked&&renderer.domElement.requestPointerLock){renderer.domElement.requestPointerLock();}else mine();}});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;});document.addEventListener('mousemove',e=>{if(locked){yaw-=e.movementX*.002;pitch-=e.movementY*.002;pitch=THREE.MathUtils.clamp(pitch,-1.45,1.45);}});
+const controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
+const handMat=new THREE.MeshStandardMaterial({color:0xffc15a,emissive:0x553000,roughness:.4});
+const handMeshes=controllers.map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),handMat);scene.add(m);return m;});
+const handState=controllers.map((ctrl,i)=>{
+rig.add(ctrl);
+const h={ctrl,mesh:handMeshes[i],prev:new THREE.Vector3(),hasPrev:false};
+ctrl.addEventListener('selectstart',()=>{
+const p=new THREE.Vector3();ctrl.getWorldPosition(p);
+const ray=new THREE.Raycaster(p,new THREE.Vector3(0,0,-1).applyQuaternion(ctrl.quaternion),0,5);
+if(state.zone==='cave'){const hits=ray.intersectObjects(ores.filter(o=>o.visible),false);if(hits.length){const o=hits[0].object;if(state.count<state.capacity){state.count++;state.pending+=o.userData.value;o.visible=false;o.userData.respawn=10;hud();say(Mined ${o.userData.name}!);}else say('Backpack full!');}}
+});
+return h;
+});
+const previousRigPosition=new THREE.Vector3();
+let hasPreviousRigPosition=false;
+function updateGorillaLocomotion(dt){
+let handSupported=false;
+const rigNow=rig.getWorldPosition(new THREE.Vector3());
+const rigDelta=hasPreviousRigPosition?rigNow.clone().sub(previousRigPosition):new THREE.Vector3();
+handState.forEach((h)=>{
+const world=new THREE.Vector3();h.ctrl.getWorldPosition(world);h.mesh.position.copy(world);
+let touching=false;
+const reach=.30;
+for(const c of colliders){
+if(!c.group.visible)continue;
+const closest=c.box.clampPoint(world,new THREE.Vector3());
+if(closest.distanceTo(world)<=reach){touching=true;break;}
+}
+if(world.y<=.22)touching=true;
+if(touching)handSupported=true;
+if(h.hasPrev&&touching){
+const handMotion=world.clone().sub(h.prev).sub(rigDelta);
+const push=handMotion.clone().multiplyScalar(-1);
+rig.position.add(push);
+physics.v.addScaledVector(push,Math.min(1,dt*10));
+if(world.y<0.55 && handMotion.y < -0.035){
+physics.v.y=Math.max(physics.v.y,physics.jumpSpeed);
+handSupported=false;
+}
+const speed=physics.v.length();if(speed>11)physics.v.multiplyScalar(11/speed);
+}
+h.prev.copy(world);h.hasPrev=true;
+});
+previousRigPosition.copy(rigNow);hasPreviousRigPosition=true;
+return handSupported;
+}
+async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);hasPreviousRigPosition=false;document.getElementById('vr').style.display='none';say('Body + hand support active: bottom of your legless torso supports you on floors/platforms!');session.addEventListener('end',()=>{camera.position.set(0,1.45,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(Could not start VR: ${e.message});}}
+document.getElementById('vr').onclick=enterVR;
+function update(dt,t){
+const vrMode=renderer.xr.isPresenting;
+if(!vrMode){
+camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+const r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+const d=new THREE.Vector3();
+if(keys.KeyW||keys.ArrowUp)d.add(f);
+if(keys.KeyS||keys.ArrowDown)d.sub(f);
+if(keys.KeyD||keys.ArrowRight)d.add(r);
+if(keys.KeyA||keys.ArrowLeft)d.sub(r);
+if(d.lengthSq())d.normalize();
+const speed=keys.ShiftLeft?9:5.5;
+physics.v.x=THREE.MathUtils.lerp(physics.v.x,d.xspeed,Math.min(1,12dt));
+physics.v.z=THREE.MathUtils.lerp(physics.v.z,d.zspeed,Math.min(1,12dt));
+if(keys.Space&&(physics.onGround||physics.coyoteTime>0)){
+physics.v.y=physics.jumpSpeed;physics.onGround=false;physics.coyoteTime=0;
+}
+}
+const handSupported=vrMode?updateGorillaLocomotion(dt):false;
+const oldY=rig.position.y;
+if(!vrMode || !handSupported){
+physics.v.y=Math.max(physics.terminalVelocity,physics.v.y+physics.gravity*dt);
+}else{
+physics.v.y=0;
+}
+rig.position.addScaledVector(physics.v,dt);
+physics.onGround=false;
+// Bottom of the legless torso (rig.position.y = 0 at base) supports you on surfaces
+const activeGroup=state.zone==='lobby'?lobby:cave;
+let landingY=-Infinity;
+for(const c of colliders){
+if(c.group!==activeGroup)continue;
+const b=c.box;
+const insideXZ=rig.position.x+physics.torsoRadius>b.min.x&&rig.position.x-physics.torsoRadius<b.max.x&&rig.position.z+physics.torsoRadius>b.min.z&&rig.position.z-physics.torsoRadius<b.max.z;
+const horizontalSurface=(b.max.x-b.min.x)>1.2&&(b.max.z-b.min.z)>1.2;
+const crossedTop=oldY>=b.max.y-0.22&&rig.position.y<=b.max.y+0.04;
+const alreadyOnTop=Math.abs(rig.position.y-b.max.y)<0.09;
+if(insideXZ&&horizontalSurface&&(crossedTop||alreadyOnTop)&&physics.v.y<=0)landingY=Math.max(landingY,b.max.y);
+}
+if(landingY>-Infinity){
+rig.position.y=landingY;physics.v.y=0;physics.onGround=true;physics.groundHeight=landingY;physics.coyoteTime=0.12;
+}else if(!vrMode){
+physics.coyoteTime=Math.max(0,physics.coyoteTime-dt);
+}
+// Horizontal torso wall push-out so the legless body doesn't clip into walls
+const torsoCenter=new THREE.Vector3(rig.position.x,rig.position.y+0.55,rig.position.z);
+const torsoSphere=new THREE.Sphere(torsoCenter,physics.torsoRadius);
+for(const c of colliders){
+if(c.group!==activeGroup)continue;
+if(c.box.intersectsSphere(torsoSphere)){
+const closest=c.box.clampPoint(torsoCenter,new THREE.Vector3());
+const push=new THREE.Vector3().subVectors(torsoCenter,closest);
+push.y=0;
+const dist=push.length();
+if(dist>0.0001&&dist<physics.torsoRadius){
+push.normalize().multiplyScalar(physics.torsoRadius-dist);
+rig.position.add(push);
+torsoCenter.add(push);
+}
+}
+}
+if(vrMode && rig.position.y < -12){
+rig.position.set(0,0,state.zone==='lobby'?7:12);
+physics.v.set(0,0,0);
+handState.forEach(h=>h.hasPrev=false);
+say('Respawned — reach out and touch a surface with a hand to support yourself.');
+}
+const bound=state.zone==='lobby'?12:16;
+rig.position.x=THREE.MathUtils.clamp(rig.position.x,-bound,bound);
+rig.position.z=THREE.MathUtils.clamp(rig.position.z,-bound,bound);
+// Sync Full Legless Player Model
+playerModel.position.copy(rig.position);
+const headYaw=vrMode?camera.rotation.y:yaw;
+const headPitch=vrMode?camera.rotation.x:pitch;
+playerModel.rotation.y=headYaw;
+headGroup.rotation.x=headPitch*0.65;
+// Shoulder positions in world space
+playerModel.updateMatrixWorld();
+const leftShoulder=new THREE.Vector3(-0.30,0.88,0).applyMatrix4(playerModel.matrixWorld);
+const rightShoulder=new THREE.Vector3(0.30,0.88,0).applyMatrix4(playerModel.matrixWorld);
+if(!vrMode){
+const horizSpeed=Math.hypot(physics.v.x,physics.v.z);
+const swing=Math.sin(t10)Math.min(horizSpeed0.05,0.32);
+handMeshes[0].position.set(-0.36,0.52+swing,-0.28-swing0.5).applyMatrix4(playerModel.matrixWorld);
+handMeshes[1].position.set(0.36,0.52-swing,-0.28+swing*0.5).applyMatrix4(playerModel.matrixWorld);
+}
+updateArmMesh(leftArm,leftShoulder,handMeshes[0].position);
+updateArmMesh(rightArm,rightShoulder,handMeshes[1].position);
+if(state.zone==='lobby'&&rig.position.z<-9.7&&Math.abs(rig.position.x)<2.2)zone('cave');
+const flame=lobby.getObjectByName('flame');if(flame)flame.scale.y=.9+Math.sin(t12).16;
+ores.forEach(o=>{if(o.visible)o.rotation.y+=dt;if(!o.visible&&o.userData.respawn>0){o.userData.respawn-=dt;if(o.userData.respawn<=0)o.visible=true;}});
+}
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+const dt=Math.min(clock.getDelta(),.05);
+update(dt,clock.elapsedTime);
+// Render live mirror in lobby (temporarily ensure full player model is visible to mirror, hide head from first-person camera)
+if(lobby.visible){
+headGroup.visible=true;
+torso.visible=true;
+const prevTarget=renderer.getRenderTarget();
+const prevXr=renderer.xr.enabled;
+renderer.xr.enabled=false;
+renderer.setRenderTarget(mirrorRT);
+renderer.render(scene,mirrorCam);
+renderer.setRenderTarget(prevTarget);
+renderer.xr.enabled=prevXr;
+}
+// Hide head & upper torso from local first-person camera so it never blocks your view
+headGroup.visible=false;
+torso.visible=false;
+renderer.render(scene,camera);
+});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+zone('lobby');say('KILLA is ready! Look in the mirror to see your legless climber, or enter Cave 1.');
 }catch(e){fail(e);}
 })();
-</script>
-</body>
-</html>
