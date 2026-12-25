@@ -127,7 +127,7 @@ try{
     const fillScale=1+(state.count/state.capacity)*0.45;
     backpack.scale.set(fillScale,fillScale,fillScale);
   }
-  function zone(to){state.zone=to;lobby.visible=to==='lobby';cave.visible=to==='cave';rig.position.set(0,0,to==='lobby'?7:12);physics.v.set(0,0,0);physics.onGround=true;physics.coyoteTime=.12;hud();say(to==='lobby'?'Back at Base Camp. Look in the mirror on the left to see your climber!':'You entered Cave 1. Look at glowing ores and press MINE.');}
+  function zone(to){state.zone=to;lobby.visible=to==='lobby';cave.visible=to==='cave';rig.position.set(0,0,to==='lobby'?7:12);physics.v.set(0,0,0);physics.onGround=true;physics.coyoteTime=.12;if(renderer.xr.isPresenting)handState.forEach(h=>h.hasPrev=false);hud();say(to==='lobby'?'Back at Base Camp. Look in the mirror on the left to see your climber!':'You entered Cave 1. Look at glowing ores and press MINE.');}
   function mine(){if(state.zone!=='cave'){say('Enter Cave 1 before mining.');return;}if(state.count>=state.capacity){say('Backpack full! Return to the lobby and sell your ores.');return;}const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects(ores.filter(o=>o.visible),false);if(!hits.length||hits[0].distance>7){say('No ore in reach. Look directly at a glowing crystal.');return;}const o=hits[0].object;o.visible=false;o.userData.respawn=10;state.count++;state.pending+=o.userData.value;hud();say(`Mined ${o.userData.name}! +$${o.userData.value} value.`);}
   document.getElementById('lobby').onclick=()=>zone('lobby');document.getElementById('cave').onclick=()=>zone('cave');document.getElementById('mine').onclick=mine;
   document.getElementById('sell').onclick=()=>{if(!state.count){say('Your backpack is empty.');return;}state.money+=state.pending;const earned=state.pending;state.count=0;state.pending=0;hud();say(`Sold your ores for $${earned}!`);};
@@ -154,37 +154,56 @@ try{
     });
     return h;
   });
-  const previousRigPosition=new THREE.Vector3();
-  let hasPreviousRigPosition=false;
-  function updateGorillaLocomotion(dt){
-    let handSupported=false;
-    const rigNow=rig.getWorldPosition(new THREE.Vector3());
-    const rigDelta=hasPreviousRigPosition?rigNow.clone().sub(previousRigPosition):new THREE.Vector3();
-    handState.forEach((h)=>{
-      const world=new THREE.Vector3();h.ctrl.getWorldPosition(world);h.mesh.position.copy(world);
-      let touching=false;
-      for(const c of colliders){
-        if(!c.group.visible)continue;
-        if(c.box.clampPoint(world,new THREE.Vector3()).distanceTo(world)<=.30){touching=true;break;}
+  const HAND_R=.1,history=[];let wasPlanted=false;
+  // Where a hand touches a solid surface, and which way that surface faces
+  function contact(p,radius=HAND_R){
+    const group=state.zone==='lobby'?lobby:cave;
+    for(const c of colliders){
+      if(c.group!==group)continue;
+      const b=c.box,q=b.clampPoint(p,new THREE.Vector3()),d=q.distanceTo(p);
+      if(d>=radius)continue;
+      if(d>1e-5){const n=p.clone().sub(q).divideScalar(d);return{point:q.addScaledVector(n,radius),n};}
+      let best=null;
+      for(const a of ['x','y','z'])for(const side of [-1,1]){
+        const face=side<0?b.min[a]:b.max[a],depth=Math.abs(p[a]-face);
+        if(!best||depth<best.depth)best={a,side,face,depth};
       }
-      if(world.y<=.22)touching=true;
-      if(touching)handSupported=true;
-      if(h.hasPrev&&touching){
-        const handMotion=world.clone().sub(h.prev).sub(rigDelta);
-        const push=handMotion.clone().multiplyScalar(-1);
-        rig.position.add(push);
-        physics.v.addScaledVector(push,Math.min(1,dt*10));
-        // Harder downward push = bigger jump
-        const pushSpeed=-handMotion.y/Math.max(dt,.001);
-        if(pushSpeed>0.35)physics.v.y=Math.max(physics.v.y,Math.min(10,1.5+pushSpeed*3.5));
-        const speed=physics.v.length();if(speed>11)physics.v.multiplyScalar(11/speed);
-      }
-      h.prev.copy(world);h.hasPrev=true;
-    });
-    previousRigPosition.copy(rigNow);hasPreviousRigPosition=true;
-    return handSupported;
+      const point=p.clone(),n=new THREE.Vector3();n[best.a]=best.side;point[best.a]=best.face+best.side*radius;
+      return{point,n};
+    }
+    return null;
   }
-  async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);view.position.y=0;calibrate=30;await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);hasPreviousRigPosition=false;document.getElementById('vr').style.display='none';say('Body + hand support active!');session.addEventListener('end',()=>{view.position.y=0;camera.position.set(0,.95,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(`Could not start VR: ${e.message}`);}}
+  function updateGorillaLocomotion(dt){
+    const move=new THREE.Vector3();let planted=0;
+    handState.forEach(h=>{
+      const real=h.ctrl.getWorldPosition(new THREE.Vector3());
+      const head=camera.getWorldPosition(new THREE.Vector3());
+      real.sub(head).clampLength(0,1.5).add(head);
+      if(!h.hasPrev){h.grip=null;h.hasPrev=true;history.length=0;wasPlanted=false;}
+      if(h.grip){
+        const off=real.clone().sub(h.grip.point);
+        if(off.dot(h.grip.n)>.02||off.length()>1)h.grip=null;
+      }
+      if(!h.grip)h.grip=contact(real);
+      if(h.grip){move.add(h.grip.point.clone().sub(real));planted++;}
+      h.mesh.position.copy(h.grip?h.grip.point:real);
+    });
+    if(planted){
+      move.divideScalar(planted);
+      rig.position.add(move);
+      history.push(move.divideScalar(Math.max(dt,.001)));if(history.length>8)history.shift();
+      physics.v.set(0,0,0);
+    }else if(wasPlanted&&history.length){
+      // Letting go flings you: faster push = bigger jump
+      const v=new THREE.Vector3();history.forEach(x=>v.add(x));
+      v.divideScalar(history.length);
+      if(v.length()>.4)physics.v.copy(v.multiplyScalar(1.1).clampLength(0,6.5));
+      history.length=0;
+    }
+    wasPlanted=planted>0;
+    return wasPlanted;
+  }
+  async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);view.position.y=0;calibrate=30;await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);document.getElementById('vr').style.display='none';say('Grab the floor with your hands and push back to move!');session.addEventListener('end',()=>{view.position.y=0;camera.position.set(0,.95,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(`Could not start VR: ${e.message}`);}}
   document.getElementById('vr').onclick=enterVR;
 
   let calibrate=0;
@@ -212,7 +231,7 @@ try{
     const handSupported=vrMode?updateGorillaLocomotion(dt):false;
     const oldY=rig.position.y;
     if(!vrMode||!handSupported||physics.v.y>0){
-      physics.v.y=Math.max(physics.terminalVelocity,physics.v.y+physics.gravity*dt);
+      physics.v.y=Math.max(physics.terminalVelocity,physics.v.y+(vrMode?-9.81:physics.gravity)*dt);
     }else{
       physics.v.y=0;
     }
@@ -235,7 +254,8 @@ try{
       const alreadyOnTop=Math.abs(rig.position.y-b.max.y)<0.09;
       if(insideXZ&&horizontalSurface&&(crossedTop||alreadyOnTop)&&physics.v.y<=0)landingY=Math.max(landingY,b.max.y);
     }
-    if(landingY>-Infinity){
+    // No floor snapping while a hand is gripping, or it cancels your push
+    if(landingY>-Infinity&&!(vrMode&&handSupported)){
       rig.position.y=landingY;physics.v.y=0;physics.onGround=true;physics.groundHeight=landingY;physics.coyoteTime=0.12;
     }else if(!vrMode){
       physics.coyoteTime=Math.max(0,physics.coyoteTime-dt);
@@ -255,6 +275,10 @@ try{
           torsoCenter.add(push);
         }
       }
+    }
+    if(vrMode){
+      const head=camera.getWorldPosition(new THREE.Vector3()),hit=contact(head,.15);
+      if(hit){rig.position.add(hit.point.sub(head));const into=physics.v.dot(hit.n);if(into<0)physics.v.addScaledVector(hit.n,-into);}
     }
     if(vrMode&&rig.position.y<-12){
       rig.position.set(0,0,state.zone==='lobby'?7:12);
