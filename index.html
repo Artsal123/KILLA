@@ -174,10 +174,9 @@ try{
         const push=handMotion.clone().multiplyScalar(-1);
         rig.position.add(push);
         physics.v.addScaledVector(push,Math.min(1,dt*10));
-        if(world.y-rig.position.y<0.4&&handMotion.y<-0.035){
-          physics.v.y=Math.max(physics.v.y,physics.jumpSpeed);
-          handSupported=false;
-        }
+        // Harder downward push = bigger jump
+        const pushSpeed=-handMotion.y/Math.max(dt,.001);
+        if(pushSpeed>0.35)physics.v.y=Math.max(physics.v.y,Math.min(10,1.5+pushSpeed*3.5));
         const speed=physics.v.length();if(speed>11)physics.v.multiplyScalar(11/speed);
       }
       h.prev.copy(world);h.hasPrev=true;
@@ -212,10 +211,14 @@ try{
     }
     const handSupported=vrMode?updateGorillaLocomotion(dt):false;
     const oldY=rig.position.y;
-    if(!vrMode||!handSupported){
+    if(!vrMode||!handSupported||physics.v.y>0){
       physics.v.y=Math.max(physics.terminalVelocity,physics.v.y+physics.gravity*dt);
     }else{
       physics.v.y=0;
+    }
+    // Stop sliding once a hand or your body is resting on a surface
+    if(vrMode&&(handSupported||physics.onGround)&&physics.v.y<=0){
+      const grip=Math.exp(-12*dt);physics.v.x*=grip;physics.v.z*=grip;
     }
     rig.position.addScaledVector(physics.v,dt);
     // Never go below the floor
