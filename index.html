@@ -114,7 +114,7 @@ try{
   }
 
   const state={zone:'lobby',count:0,capacity:20,money:0,pending:0,upgrade:25};
-  const physics={v:new THREE.Vector3(),gravity:-22,terminalVelocity:-32,jumpSpeed:8.5,onGround:false,coyoteTime:0,groundHeight:0,torsoRadius:0.20};
+  const physics={v:new THREE.Vector3(),gravity:-22,terminalVelocity:-32,jumpSpeed:8.5,onGround:false,coyoteTime:0,groundHeight:0,torsoRadius:0.10};
   const keys={};let yaw=0,pitch=0,locked=false;
   function hud(){
     document.getElementById('zone').textContent=state.zone==='lobby'?'BASE CAMP · SAFE ZONE':'CAVE 1 · COPPER / IRON / CRYSTAL';
@@ -259,7 +259,7 @@ try{
     }else if(!vrMode){
       physics.coyoteTime=Math.max(0,physics.coyoteTime-dt);
     }
-    const torsoCenter=new THREE.Vector3(rig.position.x,rig.position.y+0.36,rig.position.z);
+    const torsoCenter=new THREE.Vector3(rig.position.x,rig.position.y+0.26,rig.position.z);
     const torsoSphere=new THREE.Sphere(torsoCenter,physics.torsoRadius);
     for(const c of colliders){
       if(c.group!==activeGroup)continue;
@@ -276,7 +276,7 @@ try{
       }
     }
     if(vrMode){
-      const head=camera.getWorldPosition(new THREE.Vector3()),hit=contact(head,.15);
+      const head=camera.getWorldPosition(new THREE.Vector3()),hit=contact(head,.09);
       if(hit){rig.position.add(hit.point.sub(head));const into=physics.v.dot(hit.n);if(into<0)physics.v.addScaledVector(hit.n,-into);}
     }
     if(vrMode&&rig.position.y<-12){
