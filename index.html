@@ -12,7 +12,7 @@
 </head>
 <body>
 <div id="hud">
-  <div class="panel"><div class="title">KILLA v19</div><div class="sub" id="zone">BASE CAMP · SAFE ZONE</div><div class="stats"><span class="bag" id="bag">Backpack: 0 / 20</span><span class="money" id="cash">Money: $0</span></div></div>
+  <div class="panel"><div class="title">KILLA v20</div><div class="sub" id="zone">BASE CAMP · SAFE ZONE</div><div class="stats"><span class="bag" id="bag">Backpack: 0 / 20</span><span class="money" id="cash">Money: $0</span></div></div>
   <div class="actions"><button id="lobby">LOBBY</button><button id="cave">ENTER CAVE 1</button><button id="mine">MINE</button><button id="sell">SELL ORES</button><button id="upgrade">BAG ($25)</button></div>
 </div>
 <div id="toast">Starting KILLA…</div><div id="help">VR: grab surfaces with your hands and push to move. Grip: pickaxe. Trigger: backpack. Desktop: WASD + mouse, SPACE to jump.</div>
@@ -78,6 +78,22 @@ try{
   });
   caves.forEach((g,i)=>{g.visible=false;portal(g,16.3,0x22c55e,'BACK TO LOBBY');if(i<3)portal(g,-16.3,0xa855f7,'DEEPER: CAVE '+(i+2));});
   cave=cave1;let level=0;
+  // FLOOR IS LAVA: 7 courses, each with smaller platforms and bigger gaps
+  const lavaMat=new THREE.MeshBasicMaterial({color:0xff4a00}),crust=mat(0x5a1a08,.9,0x551500),pad=mat(0x555a66),goal=mat(0xffd23f,.4,0x664400);
+  const lavas=Array.from({length:7},(_,i)=>{
+    const g=new THREE.Group();g.visible=false;scene.add(g);
+    const sea=new THREE.Mesh(new THREE.PlaneGeometry(34,34),lavaMat);sea.rotation.x=-Math.PI/2;sea.position.y=.02;g.add(sea);
+    for(let k=0;k<40;k++){const c=new THREE.Mesh(new THREE.CircleGeometry(.3+Math.random(),7),crust);c.rotation.x=-Math.PI/2;c.position.set(Math.random()*30-15,.03+k*.0001,Math.random()*30-15);g.add(c);}
+    box(g,3,1,3,0,.5,12,pad);
+    const size=2.4-i*.17,gap=.6+i*.2;let edge=10.5,k=0;
+    while(edge-gap-size>-11){const z=edge-gap-size/2,x=Math.sin(++k*1.7)*Math.min(2.4,i*.5),top=1+(i>2?(k%2)*(i-2)*.09:0);box(g,size,top,size,x,top/2,z,pad);edge=z-size/2;}
+    box(g,3,1,3,0,.5,edge-gap-1.5,goal);
+    g.userData.goal=edge-gap-1.5;
+    label(g,0,2.6,g.userData.goal-1,2.4,`LEVEL ${i+1} FINISH`);label(g,0,2.6,13.6,2.4,'LOBBY: WALK BACK',Math.PI);
+    return g;
+  });
+  const lavaDoor=new THREE.Mesh(new THREE.TorusGeometry(.7,.12,10,28),new THREE.MeshBasicMaterial({color:0xff5a00}));lavaDoor.position.set(6,.8,1);lobby.add(lavaDoor);
+  label(lobby,6,1.8,1,1.8,'FLOOR IS LAVA');
   // Touch buttons: sell machine, shop and room-code keypad
   const buttons=[];const metal=new THREE.MeshStandardMaterial({color:0x59636f,metalness:.7,roughness:.35});
   function btn(x,y,w,text,color,act){
@@ -175,7 +191,7 @@ try{
   const physics={v:new THREE.Vector3(),gravity:-22,terminalVelocity:-32,jumpSpeed:8.5,onGround:false,coyoteTime:0,groundHeight:0,torsoRadius:0.10};
   const keys={};let yaw=0,pitch=0,locked=false;
   function hud(){
-    document.getElementById('zone').textContent=state.zone==='lobby'?'BASE CAMP · SAFE ZONE':`CAVE ${level+1} · ${names[level]}`;
+    document.getElementById('zone').textContent=state.zone==='lobby'?'BASE CAMP · SAFE ZONE':state.zone==='lava'?`FLOOR IS LAVA · LEVEL ${level+1} / 7`:`CAVE ${level+1} · ${names[level]}`;
     document.getElementById('bag').textContent=`Backpack: ${state.count} / ${state.capacity}`;
     document.getElementById('cash').textContent=`Money: $${state.money}`;
     document.getElementById('upgrade').textContent=`BAG ($${state.upgrade})`;
@@ -185,7 +201,7 @@ try{
     moneyPanel.draw([`$ ${state.money}`,`Bag ${state.count}/${state.capacity}`,`HP ${state.hp}  Armor ${state.armor}`]);
     bagPanel.draw(['BACKPACK',`${state.count} of ${state.capacity} slots used`,...Object.entries(state.items).map(([n,c])=>`${n} x${c}`),`Worth $${state.pending}`]);
   }
-  function zone(to,n=0){level=n;caves.forEach(g=>g.visible=false);cave=caves[n];state.zone=to;lobby.visible=to==='lobby';cave.visible=to==='cave';rig.position.set(0,0,to==='lobby'?7:12);physics.v.set(0,0,0);physics.onGround=true;physics.coyoteTime=.12;if(renderer.xr.isPresenting)handState.forEach(h=>h.hasPrev=false);hud();say(to==='lobby'?'Back at Base Camp. Look in the mirror on the left to see your climber!':`Cave ${n+1}: squeeze grip for your pickaxe. Watch for monsters!`);}
+  function zone(to,n=0){level=n;caves.forEach(g=>g.visible=false);lavas.forEach(g=>g.visible=false);cave=to==='lava'?lavas[n]:caves[n];state.zone=to;lobby.visible=to==='lobby';cave.visible=to!=='lobby';rig.position.set(0,to==='lava'?1:0,to==='lobby'?7:12);physics.v.set(0,0,0);physics.onGround=true;physics.coyoteTime=.12;if(renderer.xr.isPresenting)handState.forEach(h=>h.hasPrev=false);hud();say(to==='lobby'?'Back at Base Camp. Look in the mirror on the left to see your climber!':`Cave ${n+1}: squeeze grip for your pickaxe. Watch for monsters!`);}
   function mine(){if(state.zone!=='cave'){say('Enter Cave 1 before mining.');return;}if(state.count>=state.capacity){say('Backpack full! Return to the lobby and sell your ores.');return;}const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects(ores.filter(o=>o.visible&&o.parent===cave),false);if(!hits.length||hits[0].distance>7){say('No ore in reach. Look directly at a glowing crystal.');return;}const o=hits[0].object;collect(o);}
   function collect(o){const u=o.userData;o.visible=false;u.respawn=10;const p=o.position.clone(),to=camera.getWorldPosition(new THREE.Vector3()).sub(p).setY(0).clampLength(0,.8);const i=ores.indexOf(o),id=Math.random().toString(36).slice(2),q=p.add(to).toArray();mined(i,id,q);send({mine:i,id,p:q});say(`${u.name} dropped! Grab it and put it in your backpack.`);}
   const drops=[],held=[null,null];let guest=false;
@@ -485,7 +501,7 @@ try{
     }catch(e){say('Multiplayer failed: '+e.message);}
   };
   function updateNet(dt,eye,yaw){
-    const here=state.zone==='lobby'?'lobby':'cave'+level;
+    const here=state.zone==='lobby'?'lobby':state.zone+level;
     others.forEach(a=>{const on=a.where===here;a.g.visible=on;a.arms.forEach(o=>o.visible=on);});
     netTime+=dt;if(netTime<.06||!links.length)return;netTime=0;
     const d={id:peer.id,w:here,p:eye.toArray(),yaw,h:handMeshes.map(h=>h.position.toArray())};
@@ -577,8 +593,8 @@ try{
       if(insideXZ&&horizontalSurface&&(crossedTop||alreadyOnTop)&&physics.v.y<=0)landingY=Math.max(landingY,b.max.y);
     }
     // No floor snapping while a hand is gripping, or it cancels your push
-    if(vrMode){physics.onGround=rig.position.y<=0;}
-    else if(landingY>-Infinity){
+    if(vrMode&&state.zone!=='lava'){physics.onGround=rig.position.y<=0;}
+    else if(landingY>-Infinity&&!(vrMode&&wasPlanted)){
       rig.position.y=landingY;physics.v.y=0;physics.onGround=true;physics.groundHeight=landingY;physics.coyoteTime=0.12;
     }else if(!vrMode){
       physics.coyoteTime=Math.max(0,physics.coyoteTime-dt);
@@ -618,10 +634,19 @@ try{
     const at=camera.getWorldPosition(new THREE.Vector3()),mid=Math.abs(at.x)<1.3;
     if(state.zone==='lobby'){
       if(at.z<-9.7&&mid)zone('cave');
+      if(Math.hypot(at.x-6,at.z-1)<.6){zone('lava',0);say('Do not touch the lava!');}
       buttons.forEach(u=>{
         u.wait-=dt;
         if(u.wait<=0&&handMeshes.some(h=>h.position.distanceTo(u.mesh.position)<u.r)){u.wait=1;u.act();sfx(900,.05,.3);}
       });
+    }else if(state.zone==='lava'){
+      if(rig.position.y<.1){zone('lava',level);sfx(120,.4,1);say('You touched the lava! Try again.');}
+      else if(at.z>13.2)zone('lobby');
+      else if(at.z<cave.userData.goal+.8&&Math.abs(at.x)<1.5&&rig.position.y>.9){
+        state.money+=50*(level+1);sfx(1500,.3,.8);
+        if(level<6){zone('lava',level+1);say(`Level ${level} beaten! Now level ${level+1}.`);}
+        else{zone('lobby');say('You beat all 7 lava levels!');}
+      }
     }else if(mid&&at.z>15.3)zone('lobby');
     else if(mid&&at.z<-15.3&&level<3){if(level+1<state.unlocked)zone('cave',level+1);else say(`Cave ${level+2} is locked. Buy it in the lobby shop.`);}
     updateTools(dt,at);animate(dt,t);updateDrops(dt,at);
