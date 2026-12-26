@@ -336,6 +336,69 @@ try{
     const c=new THREE.Mesh(new THREE.ConeGeometry(.13,.55,6),o.material),a=i*1.26;
     c.position.set(Math.cos(a)*.4,.15,Math.sin(a)*.4);c.rotation.set(Math.sin(a)*.8,0,-Math.cos(a)*.8);o.add(c);
   }o.material.metalness=.45;o.material.emissiveIntensity=.3;o.material.flatShading=true;});
+  // Legless apes: fur, leather face, brow, muzzle
+  const fc=document.createElement('canvas');fc.width=fc.height=256;const fg=fc.getContext('2d');fg.fillStyle='#aaa';fg.fillRect(0,0,256,256);
+  for(let i=0;i<5000;i++){const x=Math.random()*256,y=Math.random()*256,v=70+Math.random()*185|0;fg.strokeStyle=`rgb(${v},${v},${v})`;fg.beginPath();fg.moveTo(x,y);fg.lineTo(x+Math.random()*4-2,y+6+Math.random()*9);fg.stroke();}
+  const furTex=new THREE.CanvasTexture(fc);
+  const fur=c=>new THREE.MeshStandardMaterial({color:c,map:furTex,bumpMap:furTex,bumpScale:.03,roughness:1});
+  const leather=mat(0x3a302c,.65),iris=new THREE.MeshBasicMaterial({color:0x6b3f12}),red=new THREE.MeshBasicMaterial({color:0xff2200});
+  function blob(parent,m,r,x,y,z,sx=1,sy=1,sz=1){const o=new THREE.Mesh(new THREE.SphereGeometry(r,20,16),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;}
+  function apeBody(parent,m){blob(parent,m,.3,0,.08,0,1.25,1,.9);blob(parent,m,.25,0,-.2,.02,1,.9,.9);blob(parent,leather,.18,0,.08,-.2,1.3,.9,.5);for(const x of [-.3,.3])blob(parent,m,.15,x,.18,0);}
+  function apeHead(parent,m,eye){
+    blob(parent,m,.21,0,0,0,1,1.08,1);blob(parent,m,.12,0,.17,.03,1,1,1.1);blob(parent,leather,.15,0,-.02,-.11,1.05,1,.7);
+    blob(parent,leather,.11,0,-.1,-.19,1.15,.75,.8);blob(parent,m,.06,0,.07,-.19,2.4,.55,.9);
+    for(const x of [-.065,.065]){blob(parent,eye,.022,x,.025,-.225);blob(parent,leather,.018,x*.45,-.07,-.275);blob(parent,leather,.06,x*3.3,0,0,.45,1,.8);}
+  }
+  torso.geometry=new THREE.BufferGeometry();strap.visible=false;headGroup.clear();
+  const myFur=fur(0x4a4a52);apeBody(torso,myFur);apeHead(headGroup,myFur,iris);
+  leftArm.material=rightArm.material=myFur;leftArm.geometry=rightArm.geometry=new THREE.CylinderGeometry(.045,.065,1,10);
+  skinHand.color.set(0x3a302c);
+  monsters.forEach(e=>{
+    const m=fur([0x6b4a2a,0x2f2f36,0x8a3b22,0xb9c4cc][caves.indexOf(e.cave)]),a=new THREE.Group();
+    apeBody(a,m);const h=new THREE.Group();h.position.set(0,.45,-.05);apeHead(h,m,red);a.add(h);
+    for(const x of [-.45,.45]){const arm=new THREE.Mesh(new THREE.CylinderGeometry(.09,.11,.55,10),m);arm.position.set(x,-.05,0);arm.rotation.z=x*.5;a.add(arm);blob(a,leather,.12,x*1.28,-.34,0);}
+    a.rotation.y=Math.PI;a.scale.setScalar(.65);e.m.clear();e.m.add(a);
+  });
+  // --- MULTIPLAYER (peer to peer, up to friends who type the same room code) ---
+  const others=new Map();let links=[],peer=null,netTime=0;
+  function drop(id){const a=others.get(id);if(a){scene.remove(a.g,...a.arms);others.delete(id);}}
+  function avatar(){
+    const g=new THREE.Group(),m=fur(0x7a5230),body=new THREE.Group(),head=new THREE.Group();body.position.y=.74;head.position.y=1.18;apeBody(body,m);apeHead(head,m,iris);g.add(body,head);g.scale.setScalar(.45);
+    const hands=[0,1].map(()=>blob(scene,leather,.045,0,0,0)),arms=[0,1].map(()=>new THREE.Mesh(leftArm.geometry,m));scene.add(g,...arms);
+    return{g,head,hands,arms:[...arms,...hands],limbs:arms};
+  }
+  function show(d){
+    let a=others.get(d.id);if(!a){a=avatar();others.set(d.id,a);}
+    a.where=d.w;a.g.position.fromArray(d.p);a.g.position.y-=1.18*.45;a.g.rotation.y=d.yaw;
+    d.h.forEach((p,i)=>{a.hands[i].position.fromArray(p);a.g.updateMatrixWorld();updateArmMesh(a.limbs[i],new THREE.Vector3(i?.3:-.3,.88,0).applyMatrix4(a.g.matrixWorld),a.hands[i].position);});
+  }
+  function wire(c,hosting){
+    c.on('open',()=>{links.push(c);say('Player connected!');});
+    c.on('data',d=>{if(!d||!d.p||!d.h)return;if(hosting)d.id=c.peer;show(d);if(hosting)links.forEach(o=>o!==c&&o.send(d));});
+    c.on('close',()=>{links=links.filter(o=>o!==c);drop(c.peer);if(!hosting)[...others.keys()].forEach(drop);});
+  }
+  const join=document.createElement('button');join.textContent='MULTIPLAYER';document.querySelector('.actions').appendChild(join);
+  join.onclick=async()=>{
+    const code=(prompt('Room code (friends type the same one):')||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(!code)return;
+    try{
+      if(!window.Peer)await new Promise((ok,no)=>{const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';t.onload=ok;t.onerror=()=>no(new Error('library blocked'));document.head.appendChild(t);});
+      peer?.destroy();links=[];[...others.keys()].forEach(drop);
+      const room='killa-cave-'+code;peer=new Peer(room);
+      peer.on('open',()=>say(`Hosting room "${code}". Friends can join now.`));
+      peer.on('connection',c=>wire(c,true));
+      peer.on('error',e=>{
+        if(e.type!=='unavailable-id'){say('Multiplayer error: '+e.type);return;}
+        peer=new Peer();peer.on('open',()=>{wire(peer.connect(room),false);say(`Joining room "${code}"…`);});peer.on('error',x=>say('Multiplayer error: '+x.type));
+      });
+    }catch(e){say('Multiplayer failed: '+e.message);}
+  };
+  function updateNet(dt,eye,yaw){
+    const here=state.zone==='lobby'?'lobby':'cave'+level;
+    others.forEach(a=>{const on=a.where===here;a.g.visible=on;a.arms.forEach(o=>o.visible=on);});
+    netTime+=dt;if(netTime<.06||!links.length)return;netTime=0;
+    const d={id:peer.id,w:here,p:eye.toArray(),yaw,h:handMeshes.map(h=>h.position.toArray())};
+    links.forEach(c=>c.open&&c.send(d));
+  }
   async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);view.position.y=0;await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);document.getElementById('vr').style.display='none';say('Push the floor to move. Grip: pickaxe. Trigger: backpack.');session.addEventListener('end',()=>{view.position.y=0;camera.position.set(0,.55,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(`Could not start VR: ${e.message}`);}}
   document.getElementById('vr').onclick=enterVR;
 
@@ -441,6 +504,7 @@ try{
     updateTools(dt,at);
     if(vrMode)handState.forEach(h=>h.ctrl.getWorldQuaternion(h.mesh.quaternion));
     torches.forEach((f,i)=>{const k=1+Math.sin(t*13+i*2)*.12+Math.sin(t*31+i)*.08;f.fire.scale.y=k;f.light.intensity=9*k;});
+    updateNet(dt,at,look.y);
     const flame=lobby.getObjectByName('flame');if(flame)flame.scale.y=.9+Math.sin(t*12)*.16;
     ores.forEach(o=>{if(o.visible)o.rotation.y+=dt;if(!o.visible&&o.userData.respawn>0){o.userData.respawn-=dt;if(o.userData.respawn<=0)o.visible=true;}});
   }
