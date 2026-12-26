@@ -78,13 +78,36 @@ try{
   });
   caves.forEach((g,i)=>{g.visible=false;portal(g,16.3,0x22c55e,'BACK TO LOBBY');if(i<3)portal(g,-16.3,0xa855f7,'DEEPER: CAVE '+(i+2));});
   cave=cave1;let level=0;
-  // Sell and shop machines: touch the coloured button with your hand
-  function machine(x,color,title){
-    box(lobby,1,.7,.5,x,.35,4,wood);
-    const button=new THREE.Mesh(new THREE.BoxGeometry(.3,.18,.1),new THREE.MeshBasicMaterial({color}));button.position.set(x,.35,4.3);lobby.add(button);
-    return{button,title,set:label(lobby,x,.95,4.26,1.2,title),wait:0};
+  // Touch buttons: sell machine, shop and room-code keypad
+  const buttons=[];const metal=new THREE.MeshStandardMaterial({color:0x59636f,metalness:.7,roughness:.35});
+  function btn(x,y,w,text,color,act){
+    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(w*.3,w*.3,.06,20),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.35}));
+    mesh.rotation.x=Math.PI/2;mesh.position.set(x,y,4.3);lobby.add(mesh);
+    const set=label(lobby,x,y+w*.45,4.29,w,text);buttons.push({mesh,act,set,r:w*.3+.04,wait:0});return set;
   }
-  const machines=[[machine(-2,0x22c55e,'SELL ORES'),'sell'],[machine(2,0x3b82f6,'SHOP: BIGGER BAG $25'),'upgrade']];
+  function cabinet(x,w,color,title){
+    box(lobby,w,.95,.45,x,.475,4.03,metal);box(lobby,w+.08,.1,.55,x,1,4.03,wood);
+    const lamp=new THREE.Mesh(new THREE.BoxGeometry(w,.03,.03),new THREE.MeshBasicMaterial({color}));lamp.position.set(x,.93,4.27);lobby.add(lamp);
+    return label(lobby,x,1.25,4.1,w,title);
+  }
+  const sellSign=cabinet(-1.6,.9,0x22ff88,'ORE SELLER');
+  const chute=new THREE.Mesh(new THREE.BoxGeometry(.5,.16,.04),dark);chute.position.set(-1.6,.72,4.27);lobby.add(chute);
+  btn(-1.6,.3,.5,'SELL',0x22c55e,()=>{document.getElementById('sell').onclick();sellSign(toast.textContent);});
+  const shopSign=cabinet(2,1.6,0x3b82f6,'CAVE SHOP');
+  const told=()=>{hud();shopSign(toast.textContent);};
+  function buy(cost,ok,give){if(!ok)say('Already maxed!');else if(state.money<cost)say(`Need $${cost}`);else{state.money-=cost;give();say('Bought!');}told();}
+  btn(1.43,.55,.36,'BAG +10',0x3b82f6,()=>{document.getElementById('upgrade').onclick();told();});
+  btn(1.81,.55,.36,'PICK $150',0xeab308,()=>buy(150,state.tier<2,()=>{state.tier++;pickMat.color.set([0xb8c2cc,0xffc53d,0x67e8f9][state.tier]);}));
+  btn(2.19,.55,.36,'ARMOR $80',0x94a3b8,()=>buy(80,state.armor<3,()=>state.armor++));
+  btn(2.57,.55,.36,'HEART $60',0xef4444,()=>buy(60,state.max<6,()=>{state.max++;state.hp=state.max;}));
+  let typed='';
+  const screen=label(lobby,-3.5,1.02,4.29,.7,'ROOM CODE');
+  ['1','2','3','4','5','6','7','8','9','DEL','0','JOIN'].forEach((k,i)=>btn(-3.73+(i%3)*.23,.78-Math.floor(i/3)*.19,.2,k,0x475569,()=>{
+    if(k==='DEL')typed=typed.slice(0,-1);
+    else if(k==='JOIN'){if(typed.length===4){connect(typed);screen('ROOM '+typed);}else screen('NEED 4 DIGITS');return;}
+    else if(typed.length<4)typed+=k;
+    screen(typed||'ROOM CODE');
+  }));
 
   // --- LIVE LOBBY MIRROR ---
   const mirrorRT=new THREE.WebGLRenderTarget(512,512);
@@ -140,7 +163,7 @@ try{
     armMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
   }
 
-  const state={zone:'lobby',count:0,capacity:20,money:0,pending:0,upgrade:25,items:{}};
+  const state={zone:'lobby',count:0,capacity:20,money:0,pending:0,upgrade:25,items:{},hp:3,max:3,armor:0,tier:0,safe:0};
   const physics={v:new THREE.Vector3(),gravity:-22,terminalVelocity:-32,jumpSpeed:8.5,onGround:false,coyoteTime:0,groundHeight:0,torsoRadius:0.10};
   const keys={};let yaw=0,pitch=0,locked=false;
   function hud(){
@@ -150,7 +173,7 @@ try{
     document.getElementById('upgrade').textContent=`BAG ($${state.upgrade})`;
     const fillScale=1+(state.count/state.capacity)*0.45;
     backpack.scale.set(fillScale,fillScale,fillScale);
-    moneyPanel.draw([`$ ${state.money}`,`Bag ${state.count}/${state.capacity}`]);
+    moneyPanel.draw([`$ ${state.money}`,`Bag ${state.count}/${state.capacity}`,`HP ${state.hp}  Armor ${state.armor}`]);
     bagPanel.draw(['BACKPACK',`${state.count} of ${state.capacity} slots used`,...Object.entries(state.items).map(([n,c])=>`${n} x${c}`),`Worth $${state.pending}`]);
   }
   function zone(to,n=0){level=n;caves.forEach(g=>g.visible=false);cave=caves[n];state.zone=to;lobby.visible=to==='lobby';cave.visible=to==='cave';rig.position.set(0,0,to==='lobby'?7:12);physics.v.set(0,0,0);physics.onGround=true;physics.coyoteTime=.12;if(renderer.xr.isPresenting)handState.forEach(h=>h.hasPrev=false);hud();say(to==='lobby'?'Back at Base Camp. Look in the mirror on the left to see your climber!':`Cave ${n+1}: squeeze grip for your pickaxe. Watch for monsters!`);}
@@ -237,7 +260,7 @@ try{
     mesh.position.set(x,y,z);mesh.renderOrder=10;camera.add(mesh);
     return{mesh,draw(lines){const g=c.getContext('2d');g.clearRect(0,0,px,py);g.fillStyle='#101a2bdd';g.fillRect(0,0,px,py);g.textAlign='center';g.font='bold 34px Arial';lines.forEach((t,i)=>{g.fillStyle=i?'#fff':'#ffc15a';g.fillText(t,px/2,42+i*44,px-10);});tex.needsUpdate=true;}};
   }
-  const moneyPanel=panel(.14,.056,256,102,-.13,.14,-.5),bagPanel=panel(.3,.45,448,672,0,-.02,-.6);
+  const moneyPanel=panel(.14,.082,256,150,-.13,.14,-.5),bagPanel=panel(.3,.45,448,672,0,-.02,-.6);
   bagPanel.mesh.visible=false;
   const steel=new THREE.MeshStandardMaterial({color:0xb8c2cc,metalness:.8,roughness:.3});
   const picks=controllers.map(c=>{
@@ -262,16 +285,26 @@ try{
       monsters.push({m,home,cave:g,max:2+n,hp:2+n,dead:0,speed:.9+n*.2});
     }
   });
+  function hurt(who){
+    if(state.safe>0||state.zone!=='cave')return;state.safe=1.5;sfx(90,.4,1);
+    if(state.armor){state.armor--;say('Armor blocked a hit!');}
+    else if(--state.hp<=0){state.hp=state.max;state.count=0;state.pending=0;state.items={};monsters.forEach(o=>o.m.position.copy(o.home));zone('lobby');say(who+' got you! Your ores were lost.');}
+    else say(who+' hit you!');
+    hud();
+  }
   function updateTools(dt,at){
+    state.safe-=dt;if(state.zone==='lobby'&&state.hp<state.max){state.hp=state.max;hud();}
     picks.forEach(p=>{
       p.wait-=dt;if(!p.g.visible)return;
       const tip=p.g.localToWorld(new THREE.Vector3(0,0,-.29)),local=rig.worldToLocal(tip.clone());
       const swing=local.distanceTo(p.prev)/Math.max(dt,.001);p.prev.copy(local);
       if(state.zone!=='cave'||swing<.8||p.wait>0)return;
       const foe=monsters.find(e=>e.cave===cave&&e.m.visible&&e.m.position.distanceTo(tip)<.42);
-      if(foe){p.wait=.4;sfx(220,.2,1);if(--foe.hp<=0){foe.m.visible=false;foe.dead=25;say('Monster defeated!');}else{const k=foe.m.position.clone().sub(at).setY(0).normalize();foe.m.position.addScaledVector(k,.7);}return;}
+      if(foe){p.wait=.4;sfx(220,.2,1);if((foe.hp-=1+state.tier)<=0){foe.m.visible=false;foe.dead=25;say('Monster defeated!');}else{const k=foe.m.position.clone().sub(at).setY(0).normalize();foe.m.position.addScaledVector(k,.7);}return;}
+      const rival=[...others].find(([id,a])=>a.g.visible&&a.g.localToWorld(new THREE.Vector3(0,.9,0)).distanceTo(tip)<.35);
+      if(rival){p.wait=.6;sfx(300,.15,1);links.forEach(c=>c.open&&c.send({id:peer.id,hit:rival[0]}));return;}
       const ore=ores.find(o=>o.visible&&o.parent===cave&&o.position.distanceTo(tip)<.66);
-      if(ore){p.wait=.35;sfx(2200);const u=ore.userData;u.hits=(u.hits||0)+1;ore.scale.setScalar(1-u.hits*.12);if(u.hits>=3){u.hits=0;ore.scale.setScalar(1);collect(ore);}}
+      if(ore){p.wait=.35;sfx(2200);const u=ore.userData;u.hits=(u.hits||0)+1+state.tier;ore.scale.setScalar(1-u.hits*.12);if(u.hits>=3){u.hits=0;ore.scale.setScalar(1);collect(ore);}}
     });
     monsters.forEach(e=>{
       if(!e.m.visible){e.dead-=dt;if(e.dead<=0){e.m.visible=true;e.hp=e.max;e.m.position.copy(e.home);}return;}
@@ -279,7 +312,7 @@ try{
       const to=at.clone().sub(e.m.position),dy=to.y;to.y=0;const d=to.length();
       if(d<7){e.m.rotation.y=Math.atan2(to.x,to.z);if(d>.3)e.m.position.addScaledVector(to.normalize(),e.speed*dt);}
       e.m.position.y=.32+Math.abs(Math.sin(performance.now()*.008))*.08;
-      if(d<.4&&Math.abs(dy)<.8){state.count=0;state.pending=0;state.items={};monsters.forEach(o=>o.m.position.copy(o.home));sfx(90,.6,1);zone('lobby');say('A monster got you! Your ores were lost.');}
+      if(d<.4&&Math.abs(dy)<.8)hurt('A monster');
     });
   }
   // Rough rock texture, stalactites, boulders and filmic lighting
@@ -374,12 +407,14 @@ try{
   }
   function wire(c,hosting){
     c.on('open',()=>{links.push(c);say('Player connected!');});
-    c.on('data',d=>{if(!d||!d.p||!d.h)return;if(hosting)d.id=c.peer;show(d);if(hosting)links.forEach(o=>o!==c&&o.send(d));});
+    c.on('data',d=>{if(!d)return;
+      if(d.hit){if(hosting)d.id=c.peer;if(d.hit===peer.id)hurt('A player');else if(hosting)links.find(o=>o.peer===d.hit)?.send(d);return;}
+      if(!d.p||!d.h)return;if(hosting)d.id=c.peer;show(d);if(hosting)links.forEach(o=>o!==c&&o.send(d));});
     c.on('close',()=>{links=links.filter(o=>o!==c);drop(c.peer);if(!hosting)[...others.keys()].forEach(drop);});
   }
   const join=document.createElement('button');join.textContent='MULTIPLAYER';document.querySelector('.actions').appendChild(join);
-  join.onclick=async()=>{
-    const code=(prompt('Room code (friends type the same one):')||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(!code)return;
+  join.onclick=()=>{const code=(prompt('4-digit room code:')||'').replace(/[^0-9]/g,'');if(code)connect(code);};
+  async function connect(code){
     try{
       if(!window.Peer)await new Promise((ok,no)=>{const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';t.onload=ok;t.onerror=()=>no(new Error('library blocked'));document.head.appendChild(t);});
       peer?.destroy();links=[];[...others.keys()].forEach(drop);
@@ -398,6 +433,38 @@ try{
     netTime+=dt;if(netTime<.06||!links.length)return;netTime=0;
     const d={id:peer.id,w:here,p:eye.toArray(),yaw,h:handMeshes.map(h=>h.position.toArray())};
     links.forEach(c=>c.open&&c.send(d));
+  }
+  const pickMat=new THREE.MeshStandardMaterial({color:0xb8c2cc,metalness:.9,roughness:.22});
+  picks.forEach(p=>{
+    p.g.clear();
+    function part(geo,m,y,z,rx){const o=new THREE.Mesh(geo,m);o.position.set(0,y,z);o.rotation.x=rx;p.g.add(o);}
+    part(new THREE.CylinderGeometry(.013,.017,.36,10),wood,0,-.13,Math.PI/2);
+    part(new THREE.CylinderGeometry(.022,.022,.1,10),leather,0,0,Math.PI/2);
+    part(new THREE.BoxGeometry(.045,.06,.055),pickMat,0,-.29,0);
+    for(const k of [-1,1]){part(new THREE.CylinderGeometry(.016,.022,.09,8),pickMat,k*.065,-.295,k<0?-.15:.15);part(new THREE.ConeGeometry(.017,.11,8),pickMat,k*.155,-.275,k>0?.35:Math.PI-.35);}
+  });
+  // Monsters: one-eyed spiked cave bats, nothing like the apes
+  const fang=mat(0xe8e2cc,.4);
+  monsters.forEach(e=>{
+    const hide=new THREE.MeshStandardMaterial({color:[0x2f4a22,0x3a1f52,0x4a1212,0x123a4a][caves.indexOf(e.cave)],map:grain,roughness:.5,flatShading:true});
+    e.m.clear();blob(e.m,hide,.27,0,0,0,1,.85,1);
+    blob(e.m,new THREE.MeshBasicMaterial({color:0xffee22}),.11,0,.06,.21);blob(e.m,leather,.04,0,.06,.31,.5,1.6,1);
+    function spike(x,y,z,h,rz,rx,m){const o=new THREE.Mesh(new THREE.ConeGeometry(h*.22,h,5),m);o.position.set(x,y,z);o.rotation.set(rx,0,rz);e.m.add(o);}
+    for(let i=-2;i<=2;i++){spike(i*.08,.27-Math.abs(i)*.03,-.05,.22,-i*.35,-.3,hide);spike(i*.055,-.12,.22,.08,0,Math.PI,fang);}
+    e.wings=[-1,1].map(k=>{const geo=new THREE.BufferGeometry().setFromPoints([[0,0],[.55,.25],[.42,-.02],[0,0],[.42,-.02],[.48,-.22],[0,0],[.48,-.22],[.15,-.12]].map(([x,y])=>new THREE.Vector3(x*k,y,0)));geo.computeVertexNormals();const w=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x1a1018,side:THREE.DoubleSide}));w.position.set(k*.2,0,-.05);e.m.add(w);return w;});
+  });
+  // Campfire: stones, logs, layered flames, rising embers
+  lobby.getObjectByName('flame').visible=false;
+  for(let i=0;i<11;i++){const a=i/11*6.283,st=new THREE.Mesh(new THREE.DodecahedronGeometry(.2),stone);st.position.set(Math.cos(a)*.95,.38,Math.sin(a)*.95);lobby.add(st);}
+  for(let i=0;i<6;i++){const log=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,1,8),wood);const a=i*1.047;log.position.set(Math.cos(a)*.25,.5,Math.sin(a)*.25);log.rotation.set(Math.sin(a)*-1,0,Math.cos(a)*1);lobby.add(log);}
+  const flames=[0xff3b00,0xff8c00,0xffd23f,0xfff2b0].map((color,i)=>{const f=new THREE.Mesh(new THREE.ConeGeometry(.38-i*.08,1.2-i*.2,9,1,true),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));lobby.add(f);return f;});
+  const sparks=new THREE.BufferGeometry().setFromPoints(Array.from({length:40},()=>new THREE.Vector3((Math.random()-.5)*.6,Math.random()*2.5,(Math.random()-.5)*.6)));
+  lobby.add(new THREE.Points(sparks,new THREE.PointsMaterial({color:0xffa040,size:.03})));
+  function animate(dt,t){
+    flames.forEach((f,i)=>{const k=1+Math.sin(t*(11+i*3)+i)*.2;f.scale.set(1,k,1);f.position.set(Math.sin(t*7+i)*.04,.45+(1.2-i*.2)*k/2,Math.cos(t*9+i)*.04);f.rotation.y=t*(i+1);});
+    const p=sparks.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)+dt*(.4+i%5*.15);if(y>2.6)y=.5;p.setY(i,y);}p.needsUpdate=true;
+    campLight.intensity=12+Math.sin(t*14)*2+Math.sin(t*31);
+    monsters.forEach(e=>e.wings.forEach((w,i)=>w.rotation.y=Math.sin(t*12)*.6*(i?1:-1)));
   }
   async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);view.position.y=0;await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);document.getElementById('vr').style.display='none';say('Push the floor to move. Grip: pickaxe. Trigger: backpack.');session.addEventListener('end',()=>{view.position.y=0;camera.position.set(0,.55,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(`Could not start VR: ${e.message}`);}}
   document.getElementById('vr').onclick=enterVR;
@@ -493,15 +560,13 @@ try{
     const at=camera.getWorldPosition(new THREE.Vector3()),mid=Math.abs(at.x)<1.3;
     if(state.zone==='lobby'){
       if(at.z<-9.7&&mid)zone('cave');
-      machines.forEach(([m,id])=>{
-        m.wait-=dt;
-        const touch=m.wait<=0&&handMeshes.some(h=>h.position.distanceTo(m.button.position)<.22);
-        if(touch){document.getElementById(id).onclick();m.wait=1.5;m.set(toast.textContent);}
-        else if(m.wait<=0&&m.wait>-dt*2)m.set(id==='sell'?m.title:`SHOP: BIGGER BAG $${state.upgrade}`);
+      buttons.forEach(u=>{
+        u.wait-=dt;
+        if(u.wait<=0&&handMeshes.some(h=>h.position.distanceTo(u.mesh.position)<u.r)){u.wait=1;u.act();sfx(900,.05,.3);}
       });
     }else if(mid&&at.z>15.3)zone('lobby');
     else if(mid&&at.z<-15.3&&level<3)zone('cave',level+1);
-    updateTools(dt,at);
+    updateTools(dt,at);animate(dt,t);
     if(vrMode)handState.forEach(h=>h.ctrl.getWorldQuaternion(h.mesh.quaternion));
     torches.forEach((f,i)=>{const k=1+Math.sin(t*13+i*2)*.12+Math.sin(t*31+i)*.08;f.fire.scale.y=k;f.light.intensity=9*k;});
     updateNet(dt,at,look.y);
