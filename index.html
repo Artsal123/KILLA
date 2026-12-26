@@ -162,7 +162,7 @@ try{
 
   const controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
   const handMat=new THREE.MeshStandardMaterial({color:0xffc15a,emissive:0x553000,roughness:.4});
-  const handMeshes=controllers.map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.055,16,12),handMat);scene.add(m);return m;});
+  const handMeshes=controllers.map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.035,16,12),handMat);scene.add(m);return m;});
   const handState=controllers.map((ctrl,i)=>{
     view.add(ctrl);
     const h={ctrl,mesh:handMeshes[i],prev:new THREE.Vector3(),hasPrev:false};
@@ -178,7 +178,7 @@ try{
     });
     return h;
   });
-  const HAND_R=.07,history=[];let wasPlanted=false;
+  const HAND_R=.045,history=[];let wasPlanted=false;
   // Where a hand touches a solid surface, and which way that surface faces
   function contact(p,radius=HAND_R){
     const group=state.zone==='lobby'?lobby:cave;
@@ -202,7 +202,7 @@ try{
     handState.forEach(h=>{
       const real=h.ctrl.getWorldPosition(new THREE.Vector3());
       const head=camera.getWorldPosition(new THREE.Vector3());
-      real.sub(head).clampLength(0,1.5).multiplyScalar(.55).add(head);
+      real.sub(head).clampLength(0,1.5).add(head);
       if(!h.hasPrev){h.grip=null;h.hasPrev=true;history.length=0;wasPlanted=false;}
       if(h.grip){
         const off=real.clone().sub(h.grip.point);
@@ -226,20 +226,21 @@ try{
       // Letting go flings you: faster push = bigger jump
       const v=new THREE.Vector3();history.forEach(x=>v.add(x));
       v.divideScalar(history.length);
-      if(v.length()>.4)physics.v.copy(v.multiplyScalar(1.1).clampLength(0,6.5));
+      if(v.length()>.2)physics.v.copy(v.multiplyScalar(2).clampLength(0,6.5));
       history.length=0;
     }
     wasPlanted=planted>0;
     return wasPlanted;
   }
-  async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);view.position.y=0;calibrate=30;await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);document.getElementById('vr').style.display='none';say('Push the floor to move. Touch the machines to sell and shop.');session.addEventListener('end',()=>{view.position.y=0;camera.position.set(0,.55,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(`Could not start VR: ${e.message}`);}}
+  async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);view.position.y=0;view.scale.setScalar(1);await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);document.getElementById('vr').style.display='none';say('Push the floor to move. Touch the machines to sell and shop.');session.addEventListener('end',()=>{view.scale.setScalar(1);view.position.y=0;camera.position.set(0,.55,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(`Could not start VR: ${e.message}`);}}
   document.getElementById('vr').onclick=enterVR;
 
   let calibrate=0;
   function update(dt,t){
     const vrMode=renderer.xr.isPresenting;
     // Always 2 ft tall: eyes stay .55 m above your feet
-    if(vrMode)view.position.y=.55-camera.position.y;
+    // Scaled evenly, so hands stay exactly where your controllers are
+    if(vrMode&&camera.position.y>.3)view.scale.setScalar(Math.min(view.scale.x,.55/camera.position.y));
     if(!vrMode){
       camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
       const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
@@ -319,6 +320,7 @@ try{
       handMeshes[0].position.set(-0.36,0.52+swing,-0.28-swing*0.5).applyMatrix4(playerModel.matrixWorld);
       handMeshes[1].position.set(0.36,0.52-swing,-0.28+swing*0.5).applyMatrix4(playerModel.matrixWorld);
     }
+    if(vrMode)handState.forEach(h=>h.ctrl.getWorldPosition(h.mesh.position));
     updateArmMesh(leftArm,leftShoulder,handMeshes[0].position);
     updateArmMesh(rightArm,rightShoulder,handMeshes[1].position);
     const at=camera.getWorldPosition(new THREE.Vector3()),mid=Math.abs(at.x)<1.3;
