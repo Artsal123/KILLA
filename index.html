@@ -227,9 +227,10 @@ try{
       physics.v.set(0,0,0);
     }else if(wasPlanted&&history.length){
       // Letting go flings you: faster push = bigger jump
-      const v=new THREE.Vector3();history.forEach(x=>v.add(x));
-      v.divideScalar(history.length);
-      if(v.length()>.4)physics.v.copy(v.multiplyScalar(1.1).clampLength(0,6.5));
+      // Jump speed equals your push speed: no boost, no weakening (fastest 3 frames, to ignore glitches)
+      const top=history.slice().sort((p,q)=>q.length()-p.length()).slice(0,3),v=new THREE.Vector3();
+      top.forEach(x=>v.add(x));
+      physics.v.copy(v.divideScalar(top.length).clampLength(0,12));
       history.length=0;
     }
     wasPlanted=planted>0;
