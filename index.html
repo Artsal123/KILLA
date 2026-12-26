@@ -269,9 +269,9 @@ try{
       const swing=local.distanceTo(p.prev)/Math.max(dt,.001);p.prev.copy(local);
       if(state.zone!=='cave'||swing<.8||p.wait>0)return;
       const foe=monsters.find(e=>e.cave===cave&&e.m.visible&&e.m.position.distanceTo(tip)<.42);
-      if(foe){p.wait=.4;if(--foe.hp<=0){foe.m.visible=false;foe.dead=25;say('Monster defeated!');}else{const k=foe.m.position.clone().sub(at).setY(0).normalize();foe.m.position.addScaledVector(k,.7);}return;}
+      if(foe){p.wait=.4;sfx(220,.2,1);if(--foe.hp<=0){foe.m.visible=false;foe.dead=25;say('Monster defeated!');}else{const k=foe.m.position.clone().sub(at).setY(0).normalize();foe.m.position.addScaledVector(k,.7);}return;}
       const ore=ores.find(o=>o.visible&&o.parent===cave&&o.position.distanceTo(tip)<.66);
-      if(ore){p.wait=.35;const u=ore.userData;u.hits=(u.hits||0)+1;ore.scale.setScalar(1-u.hits*.12);if(u.hits>=3){u.hits=0;ore.scale.setScalar(1);collect(ore);}}
+      if(ore){p.wait=.35;sfx(2200);const u=ore.userData;u.hits=(u.hits||0)+1;ore.scale.setScalar(1-u.hits*.12);if(u.hits>=3){u.hits=0;ore.scale.setScalar(1);collect(ore);}}
     });
     monsters.forEach(e=>{
       if(!e.m.visible){e.dead-=dt;if(e.dead<=0){e.m.visible=true;e.hp=e.max;e.m.position.copy(e.home);}return;}
@@ -279,7 +279,7 @@ try{
       const to=at.clone().sub(e.m.position),dy=to.y;to.y=0;const d=to.length();
       if(d<7){e.m.rotation.y=Math.atan2(to.x,to.z);if(d>.3)e.m.position.addScaledVector(to.normalize(),e.speed*dt);}
       e.m.position.y=.32+Math.abs(Math.sin(performance.now()*.008))*.08;
-      if(d<.4&&Math.abs(dy)<.8){state.count=0;state.pending=0;state.items={};monsters.forEach(o=>o.m.position.copy(o.home));zone('lobby');say('A monster got you! Your ores were lost.');}
+      if(d<.4&&Math.abs(dy)<.8){state.count=0;state.pending=0;state.items={};monsters.forEach(o=>o.m.position.copy(o.home));sfx(90,.6,1);zone('lobby');say('A monster got you! Your ores were lost.');}
     });
   }
   // Rough rock texture, stalactites, boulders and filmic lighting
@@ -293,6 +293,49 @@ try{
     o.position.set(Math.random()*30-15,up?10:.08,Math.random()*30-15);if(up)o.rotation.x=Math.PI;g.add(o);
   }});
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
+  // Sounds and controller rumble
+  let audio;
+  function sfx(freq,len=.12,rumble=.6){
+    audio=audio||new AudioContext();audio.resume();
+    const buf=audio.createBuffer(1,audio.sampleRate*len,audio.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+    const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();src.buffer=buf;f.type='bandpass';f.frequency.value=freq;f.Q.value=3;g.gain.value=.7;
+    src.connect(f).connect(g).connect(audio.destination);src.start();
+    renderer.xr.getSession()?.inputSources.forEach(i=>i.gamepad?.hapticActuators?.[0]?.pulse(rumble,len*1000));
+  }
+  // Hands with fingers
+  const skinHand=new THREE.MeshStandardMaterial({color:0xc98f65,roughness:.75});
+  handMeshes.forEach((h,i)=>{
+    h.material=skinHand;h.scale.set(1,.55,1.2);
+    for(let k=0;k<5;k++){
+      const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.008,.04,4,8),skinHand);
+      finger.rotation.x=Math.PI/2;finger.position.set((k-1.5)*.017,0,-.045);
+      if(k===4){finger.position.set(i?-.038:.038,0,-.01);finger.rotation.z=i?-.7:.7;}
+      h.add(finger);
+    }
+  });
+  // Lumpy rock walls, crystal clusters and flickering torches
+  const rough=new THREE.IcosahedronGeometry(1,2),pos=rough.attributes.position;
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),k=1+.25*Math.sin(x*7+y*3)*Math.sin(z*6-y*5);pos.setXYZ(i,x*k,y*k,z*k);}
+  rough.computeVertexNormals();
+  const torches=[],dummy=new THREE.Object3D();
+  caves.forEach(g=>{
+    const rocks=new THREE.InstancedMesh(rough,stone,160);
+    for(let i=0;i<160;i++){
+      const side=i%4,t=Math.random()*32-16,e=(side%2?1:-1)*16.8;
+      dummy.position.set(side<2?t:e,Math.random()*9,side<2?e:t);dummy.scale.setScalar(.6+Math.random());dummy.rotation.set(Math.random()*6,Math.random()*6,0);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);
+    }
+    g.add(rocks);
+    [[-8,8],[8,-2],[-5,-13]].forEach(([x,z])=>{
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,1,8),wood);post.position.set(x,.5,z);
+      const fire=new THREE.Mesh(new THREE.ConeGeometry(.11,.3,8),new THREE.MeshBasicMaterial({color:0xffa030}));fire.position.set(x,1.15,z);
+      const light=new THREE.PointLight(0xff8a35,9,14);light.position.set(x,1.3,z);g.add(post,fire,light);torches.push({fire,light});
+    });
+  });
+  ores.forEach(o=>{for(let i=0;i<5;i++){
+    const c=new THREE.Mesh(new THREE.ConeGeometry(.13,.55,6),o.material),a=i*1.26;
+    c.position.set(Math.cos(a)*.4,.15,Math.sin(a)*.4);c.rotation.set(Math.sin(a)*.8,0,-Math.cos(a)*.8);o.add(c);
+  }o.material.metalness=.45;o.material.emissiveIntensity=.3;o.material.flatShading=true;});
   async function enterVR(){try{if(!navigator.xr){say('VR is not available in this browser. Open this page in Meta Quest Browser over HTTPS.');return;}const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok){say('This browser does not support immersive VR.');return;}const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});camera.position.set(0,0,0);view.position.y=0;await renderer.xr.setSession(session);handState.forEach(h=>h.hasPrev=false);document.getElementById('vr').style.display='none';say('Push the floor to move. Grip: pickaxe. Trigger: backpack.');session.addEventListener('end',()=>{view.position.y=0;camera.position.set(0,.55,0);document.getElementById('vr').style.display='block';say('Exited VR.');});}catch(e){say(`Could not start VR: ${e.message}`);}}
   document.getElementById('vr').onclick=enterVR;
 
@@ -396,6 +439,8 @@ try{
     }else if(mid&&at.z>15.3)zone('lobby');
     else if(mid&&at.z<-15.3&&level<3)zone('cave',level+1);
     updateTools(dt,at);
+    if(vrMode)handState.forEach(h=>h.ctrl.getWorldQuaternion(h.mesh.quaternion));
+    torches.forEach((f,i)=>{const k=1+Math.sin(t*13+i*2)*.12+Math.sin(t*31+i)*.08;f.fire.scale.y=k;f.light.intensity=9*k;});
     const flame=lobby.getObjectByName('flame');if(flame)flame.scale.y=.9+Math.sin(t*12)*.16;
     ores.forEach(o=>{if(o.visible)o.rotation.y+=dt;if(!o.visible&&o.userData.respawn>0){o.userData.respawn-=dt;if(o.userData.respawn<=0)o.visible=true;}});
   }
