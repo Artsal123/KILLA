@@ -12,7 +12,7 @@
 </head>
 <body>
 <div id="hud">
-  <div class="panel"><div class="title">KILLA v18</div><div class="sub" id="zone">BASE CAMP · SAFE ZONE</div><div class="stats"><span class="bag" id="bag">Backpack: 0 / 20</span><span class="money" id="cash">Money: $0</span></div></div>
+  <div class="panel"><div class="title">KILLA v19</div><div class="sub" id="zone">BASE CAMP · SAFE ZONE</div><div class="stats"><span class="bag" id="bag">Backpack: 0 / 20</span><span class="money" id="cash">Money: $0</span></div></div>
   <div class="actions"><button id="lobby">LOBBY</button><button id="cave">ENTER CAVE 1</button><button id="mine">MINE</button><button id="sell">SELL ORES</button><button id="upgrade">BAG ($25)</button></div>
 </div>
 <div id="toast">Starting KILLA…</div><div id="help">VR: grab surfaces with your hands and push to move. Grip: pickaxe. Trigger: backpack. Desktop: WASD + mouse, SPACE to jump.</div>
@@ -187,10 +187,12 @@ try{
   }
   function zone(to,n=0){level=n;caves.forEach(g=>g.visible=false);cave=caves[n];state.zone=to;lobby.visible=to==='lobby';cave.visible=to==='cave';rig.position.set(0,0,to==='lobby'?7:12);physics.v.set(0,0,0);physics.onGround=true;physics.coyoteTime=.12;if(renderer.xr.isPresenting)handState.forEach(h=>h.hasPrev=false);hud();say(to==='lobby'?'Back at Base Camp. Look in the mirror on the left to see your climber!':`Cave ${n+1}: squeeze grip for your pickaxe. Watch for monsters!`);}
   function mine(){if(state.zone!=='cave'){say('Enter Cave 1 before mining.');return;}if(state.count>=state.capacity){say('Backpack full! Return to the lobby and sell your ores.');return;}const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects(ores.filter(o=>o.visible&&o.parent===cave),false);if(!hits.length||hits[0].distance>7){say('No ore in reach. Look directly at a glowing crystal.');return;}const o=hits[0].object;collect(o);}
-  function collect(o){const u=o.userData;o.visible=false;u.respawn=10;const p=o.position.clone(),to=camera.getWorldPosition(new THREE.Vector3()).sub(p).setY(0).clampLength(0,.8);spill(u.name,p.add(to),level);say(`${u.name} dropped! Grab it and put it in your backpack.`);}
-  const drops=[],held=[null,null];
+  function collect(o){const u=o.userData;o.visible=false;u.respawn=10;const p=o.position.clone(),to=camera.getWorldPosition(new THREE.Vector3()).sub(p).setY(0).clampLength(0,.8);const i=ores.indexOf(o),id=Math.random().toString(36).slice(2),q=p.add(to).toArray();mined(i,id,q);send({mine:i,id,p:q});say(`${u.name} dropped! Grab it and put it in your backpack.`);}
+  const drops=[],held=[null,null];let guest=false;
+  const send=d=>links.forEach(c=>c.open&&c.send(d));
+  function mined(i,id,p){const o=ores[i];if(!o)return;o.visible=false;o.userData.respawn=10;spill(o.userData.name,new THREE.Vector3().fromArray(p),caves.indexOf(o.parent),id);}
   function spill(name,pos,n,id=Math.random().toString(36).slice(2)){
-    const src=ores.find(o=>o.userData.name===name);if(!src||!caves[n])return;
+    const src=ores.find(o=>o.userData.name===name);if(!src||!caves[n]||drops.some(d=>d.id===id))return;
     const m=new THREE.Mesh(new THREE.DodecahedronGeometry(.09),src.material);m.position.copy(pos);
     let floor=0;colliders.forEach(c=>{const q=c.box;if(c.group===caves[n]&&pos.x>q.min.x&&pos.x<q.max.x&&pos.z>q.min.z&&pos.z<q.max.z&&q.max.y<=pos.y)floor=Math.max(floor,q.max.y);});
     caves[n].add(m);drops.push({m,id,name,value:src.userData.value,n,floor:floor+.09});
@@ -313,7 +315,7 @@ try{
       const names=Object.entries(state.items).flatMap(([n,c])=>Array(c).fill(n)),at=camera.getWorldPosition(new THREE.Vector3());
       const lost=names.map(name=>({name,id:Math.random().toString(36).slice(2),p:[at.x+Math.random()-.5,at.y,at.z+Math.random()-.5]}));
       lost.forEach(d=>spill(d.name,new THREE.Vector3(...d.p),level,d.id));links.forEach(c=>c.open&&c.send({spill:lost,n:level}));
-      state.hp=state.max;state.count=0;state.pending=0;state.items={};monsters.forEach(o=>o.m.position.copy(o.home));zone('lobby');say(who+' got you! Your ores dropped where you fell.');}
+      state.hp=state.max;state.count=0;state.pending=0;state.items={};zone('lobby');say(who+' got you! Your ores dropped where you fell.');}
     else say(who+' hit you!');
     hud();
   }
@@ -334,20 +336,30 @@ try{
       const swing=local.distanceTo(p.prev)/Math.max(dt,.001);p.prev.copy(local);
       if(state.zone!=='cave'||swing<.8||p.wait>0)return;
       const foe=monsters.find(e=>e.cave===cave&&e.m.visible&&e.m.position.distanceTo(tip)<.42);
-      if(foe){p.wait=.4;sfx(220,.2,1);if((foe.hp-=1+state.tier)<=0){foe.m.visible=false;foe.dead=25;say('Monster defeated!');}else{const k=foe.m.position.clone().sub(at).setY(0).normalize();foe.m.position.addScaledVector(k,.7);}return;}
+      if(foe){p.wait=.4;sfx(220,.2,1);const i=monsters.indexOf(foe);if(guest)send({foe:i,dmg:1+state.tier,from:at.toArray()});else hitFoe(i,1+state.tier,at);return;}
       const rival=[...others].find(([id,a])=>a.g.visible&&a.g.localToWorld(new THREE.Vector3(0,.9,0)).distanceTo(tip)<.35);
       if(rival){p.wait=.6;sfx(300,.15,1);links.forEach(c=>c.open&&c.send({id:peer.id,hit:rival[0]}));return;}
       const ore=ores.find(o=>o.visible&&o.parent===cave&&o.position.distanceTo(tip)<.66);
       if(ore){p.wait=.35;sfx(2200);const u=ore.userData;u.hits=(u.hits||0)+1+state.tier;ore.scale.setScalar(1-u.hits*.12);if(u.hits>=3){u.hits=0;ore.scale.setScalar(1);collect(ore);}}
     });
     monsters.forEach(e=>{
-      if(!e.m.visible){e.dead-=dt;if(e.dead<=0){e.m.visible=true;e.hp=e.max;e.m.position.copy(e.home);}return;}
-      if(state.zone!=='cave'||e.cave!==cave)return;
-      const to=at.clone().sub(e.m.position),dy=to.y;to.y=0;const d=to.length();
-      if(d<7){e.m.rotation.y=Math.atan2(to.x,to.z);if(d>.3)e.m.position.addScaledVector(to.normalize(),e.speed*dt);}
-      e.m.position.y=.32+Math.abs(Math.sin(performance.now()*.008))*.08;
-      if(d<.4&&Math.abs(dy)<.8)hurt('A monster');
+      const n=caves.indexOf(e.cave),here=state.zone==='cave'&&e.cave===cave;
+      // Only the host (or a solo player) moves monsters; friends copy the host
+      if(!guest){
+        if(!e.m.visible){e.dead-=dt;if(e.dead<=0){e.m.visible=true;e.hp=e.max;e.m.position.copy(e.home);}return;}
+        const targets=here?[at]:[];
+        others.forEach(o=>{if(o.where==='cave'+n&&o.eye)targets.push(o.eye);});
+        let best=null,d=7;targets.forEach(t=>{const k=Math.hypot(t.x-e.m.position.x,t.z-e.m.position.z);if(k<d){d=k;best=t;}});
+        if(best){const to=best.clone().sub(e.m.position).setY(0);e.m.rotation.y=Math.atan2(to.x,to.z);if(d>.3)e.m.position.addScaledVector(to.normalize(),e.speed*dt);}
+        e.m.position.y=.32+Math.abs(Math.sin(performance.now()*.008))*.08;
+      }
+      if(here&&e.m.visible&&Math.hypot(at.x-e.m.position.x,at.z-e.m.position.z)<.4&&Math.abs(at.y-e.m.position.y)<.8)hurt('A monster');
     });
+  }
+  function hitFoe(i,dmg,from){
+    const e=monsters[i];if(!e||!e.m.visible)return;
+    if((e.hp-=dmg)<=0){e.m.visible=false;e.dead=25;say('Monster defeated!');}
+    else e.m.position.addScaledVector(e.m.position.clone().sub(from).setY(0).normalize(),.7);
   }
   // Rough rock texture, stalactites, boulders and filmic lighting
   const tc=document.createElement('canvas');tc.width=tc.height=256;const tg=tc.getContext('2d');tg.fillStyle='#bbb';tg.fillRect(0,0,256,256);
@@ -436,23 +448,33 @@ try{
   }
   function show(d){
     let a=others.get(d.id);if(!a){a=avatar();others.set(d.id,a);}
-    a.where=d.w;a.g.position.fromArray(d.p);a.g.position.y-=1.18*.45;a.g.rotation.y=d.yaw;
+    a.where=d.w;a.eye=new THREE.Vector3().fromArray(d.p);a.g.position.fromArray(d.p);a.g.position.y-=1.18*.45;a.g.rotation.y=d.yaw;
     d.h.forEach((p,i)=>{a.hands[i].position.fromArray(p);a.g.updateMatrixWorld();updateArmMesh(a.limbs[i],new THREE.Vector3(i?.3:-.3,.88,0).applyMatrix4(a.g.matrixWorld),a.hands[i].position);});
   }
   function wire(c,hosting){
-    c.on('open',()=>{links.push(c);say('Player connected!');});
+    c.on('open',()=>{links.push(c);guest=!hosting;say('Player connected!');
+      // Tell a newcomer what is already mined or lying on the ground
+      if(hosting){c.send({gone:ores.map((o,i)=>[i,o.userData.respawn,o.visible]).filter(x=>!x[2])});drops.forEach(x=>c.send({spill:[{name:x.name,id:x.id,p:x.m.position.toArray()}],n:x.n}));}});
     c.on('data',d=>{if(!d)return;
-      if(d.spill||d.took){if(hosting)links.forEach(o=>o!==c&&o.send(d));if(d.took){const x=drops.find(x=>x.id===d.took);if(x)remove(x);}else d.spill.slice(0,100).forEach(x=>spill(x.name,new THREE.Vector3().fromArray(x.p),d.n,x.id));return;}
-      if(d.hit){if(hosting)d.id=c.peer;if(d.hit===peer.id)hurt('A player');else if(hosting)links.find(o=>o.peer===d.hit)?.send(d);return;}
+      if(d.spill||d.took||d.mine!==undefined){
+        if(hosting)links.forEach(o=>o!==c&&o.send(d));
+        if(d.took){const x=drops.find(x=>x.id===d.took);if(x)remove(x);}
+        else if(d.spill)d.spill.slice(0,100).forEach(x=>spill(x.name,new THREE.Vector3().fromArray(x.p),d.n,x.id));
+        else mined(d.mine,d.id,d.p);
+        return;
+      }
+      if(d.foe!==undefined){if(hosting)hitFoe(d.foe,d.dmg,new THREE.Vector3().fromArray(d.from));return;}
+      if(d.mobs){if(!hosting)d.mobs.forEach((v,i)=>{const e=monsters[i];if(!e)return;e.m.position.set(v[0],v[1],v[2]);e.m.rotation.y=v[3];e.hp=v[4];e.m.visible=v[5];});return;}
+      if(d.gone){if(!hosting)d.gone.forEach(([i,t])=>{const o=ores[i];if(o){o.visible=false;o.userData.respawn=t;}});return;}
       if(!d.p||!d.h)return;if(hosting)d.id=c.peer;show(d);if(hosting)links.forEach(o=>o!==c&&o.send(d));});
-    c.on('close',()=>{links=links.filter(o=>o!==c);drop(c.peer);if(!hosting)[...others.keys()].forEach(drop);});
+    c.on('close',()=>{links=links.filter(o=>o!==c);if(!hosting)guest=false;drop(c.peer);if(!hosting)[...others.keys()].forEach(drop);});
   }
   const join=document.createElement('button');join.textContent='MULTIPLAYER';document.querySelector('.actions').appendChild(join);
   join.onclick=()=>{const code=(prompt('Room code, 1 to 6 digits:')||'').replace(/[^0-9]/g,'').slice(0,6);if(code)connect(code);};
   async function connect(code){
     try{
       if(!window.Peer)await new Promise((ok,no)=>{const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';t.onload=ok;t.onerror=()=>no(new Error('library blocked'));document.head.appendChild(t);});
-      peer?.destroy();links=[];[...others.keys()].forEach(drop);
+      peer?.destroy();links=[];guest=false;[...others.keys()].forEach(drop);
       const room='killa-cave-'+code;peer=new Peer(room);
       peer.on('open',()=>say(`Hosting room "${code}". Friends can join now.`));
       peer.on('connection',c=>wire(c,true));
@@ -467,7 +489,8 @@ try{
     others.forEach(a=>{const on=a.where===here;a.g.visible=on;a.arms.forEach(o=>o.visible=on);});
     netTime+=dt;if(netTime<.06||!links.length)return;netTime=0;
     const d={id:peer.id,w:here,p:eye.toArray(),yaw,h:handMeshes.map(h=>h.position.toArray())};
-    links.forEach(c=>c.open&&c.send(d));
+    send(d);
+    if(!guest)send({mobs:monsters.map(e=>[...e.m.position.toArray(),e.m.rotation.y,e.hp,e.m.visible])});
   }
   const pickMat=new THREE.MeshStandardMaterial({color:0xb8c2cc,metalness:.9,roughness:.22});
   picks.forEach(p=>{
