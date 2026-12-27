@@ -12,7 +12,7 @@
 </head>
 <body>
 <div id="hud">
-  <div class="panel"><div class="title">KILLA v21</div><div class="sub" id="zone">BASE CAMP · SAFE ZONE</div><div class="stats"><span class="bag" id="bag">Backpack: 0 / 20</span><span class="money" id="cash">Money: $0</span></div></div>
+  <div class="panel"><div class="title">KILLA v22</div><div class="sub" id="zone">BASE CAMP · SAFE ZONE</div><div class="stats"><span class="bag" id="bag">Backpack: 0 / 20</span><span class="money" id="cash">Money: $0</span></div></div>
   <div class="actions"><button id="lobby">LOBBY</button><button id="cave">ENTER CAVE 1</button><button id="mine">MINE</button><button id="sell">SELL ORES</button><button id="upgrade">BAG ($25)</button></div>
 </div>
 <div id="toast">Starting KILLA…</div><div id="help">VR: grab surfaces with your hands and push to move. Grip: pickaxe. Trigger: backpack. Desktop: WASD + mouse, SPACE to jump.</div>
@@ -349,7 +349,8 @@ try{
         if(!e.m.visible){e.dead-=dt;if(e.dead<=0){e.m.visible=true;e.hp=e.max;e.m.position.copy(e.home);}return;}
         const targets=here?[at]:[];
         others.forEach(o=>{if(o.where==='cave'+n&&o.eye)targets.push(o.eye);});
-        let best=null,d=7;targets.forEach(t=>{const k=Math.hypot(t.x-e.m.position.x,t.z-e.m.position.z);if(k<d){d=k;best=t;}});
+        // Share monsters out so every player in this cave gets chased, however far away
+        const best=targets[monsters.indexOf(e)%Math.max(1,targets.length)],d=best?Math.hypot(best.x-e.m.position.x,best.z-e.m.position.z):0;
         if(best){const to=best.clone().sub(e.m.position).setY(0);e.m.rotation.y=Math.atan2(to.x,to.z);if(d>.3)e.m.position.addScaledVector(to.normalize(),e.speed*dt);}
         e.m.position.y=.32+Math.abs(Math.sin(performance.now()*.008))*.08;
       }
