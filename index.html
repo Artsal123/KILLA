@@ -12,7 +12,7 @@
 </head>
 <body>
 <div id="hud">
-  <div class="panel"><div class="title">KILLA v26</div><div class="sub" id="zone">BASE CAMP · SAFE ZONE</div><div class="stats"><span class="bag" id="bag">Backpack: 0 / 20</span><span class="money" id="cash">Money: $0</span></div></div>
+  <div class="panel"><div class="title">KILLA v27</div><div class="sub" id="zone">BASE CAMP · SAFE ZONE</div><div class="stats"><span class="bag" id="bag">Backpack: 0 / 20</span><span class="money" id="cash">Money: $0</span></div></div>
   <div class="actions"><button id="lobby">LOBBY</button><button id="cave">ENTER CAVE 1</button><button id="mine">MINE</button><button id="sell">SELL ORES</button><button id="upgrade">BAG ($25)</button></div>
 </div>
 <div id="toast">Starting KILLA…</div><div id="help">VR: grab surfaces with your hands and push to move. Grip: pickaxe. Trigger: backpack. Desktop: WASD + mouse, SPACE to jump.</div>
@@ -621,7 +621,7 @@ try{
   });
   // The lobby is now visibly part of the facility
   lobby.children.forEach(o=>{const p=o.geometry?.parameters;if(p&&(p.width>=26||p.depth>=26))o.material=metalWall;});
-  label(lobby,0,3.6,-10.9,5,'FACILITY MAZE - VERSION 26');
+  label(lobby,0,3.6,-10.9,5,'FACILITY MAZE - VERSION 27');
   // ROOFS
   const roof=mat(0x23262e,.95);
   box(lobby,26,.4,26,0,7.2,0,roof);caves.forEach(g=>box(g,86,.4,86,0,12.2,0,roof));outs.forEach(g=>box(g,50,.4,50,0,7,0,roof));
@@ -692,7 +692,7 @@ try{
         if(!guest)round.c=round.c.map((v,i)=>i===k?v+dt:v);else if((hackSend+=dt)>.25){send({hack:k,amt:hackSend});hackSend=0;}
       }
     });
-    if(state.zone==='wait')pedestals.forEach((p,k)=>{if(!state.locked&&handMeshes.some(h=>h.position.distanceTo(p)<.6)){state.kind=k;state.locked=true;say(`You picked the ${k?'SPIDER':'WRAITH'}.`);sfx(500,.1);}});
+    if(state.zone==='wait')pedestals.forEach((p,k)=>{if(state.kind!==k&&handMeshes.some(h=>h.position.distanceTo(p)<.6)){state.kind=k;say(`You picked the ${k?'SPIDER':'WRAITH'}.`);sfx(500,.1);}});
     if(state.zone==='hunt'&&!state.beast&&grace<=0){
       const eye=camera.getWorldPosition(new THREE.Vector3()),m=others.get(round.m);
       if(m?.eye&&m.where==='hunt0'){
